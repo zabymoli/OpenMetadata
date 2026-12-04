@@ -262,6 +262,7 @@ import org.openmetadata.service.governance.approval.ApprovalGate;
 import org.openmetadata.service.governance.approval.ApprovalGate.Edit;
 import org.openmetadata.service.governance.approval.ApprovedApplication;
 import org.openmetadata.service.governance.approval.ChangeRequestService;
+import org.openmetadata.service.governance.approval.DataProductMembershipApproval;
 import org.openmetadata.service.governance.approval.StagedChange;
 import org.openmetadata.service.governance.workflows.EntityStatusWorkflows;
 import org.openmetadata.service.governance.workflows.StageOwnership;
@@ -4658,6 +4659,8 @@ public abstract class EntityRepository<T extends EntityInterface<?>> {
       return entities;
     }
 
+    entities.forEach(DataProductMembershipApproval::requireCreateWithoutMembership);
+
     // 1. Batch lock manager check
     checkModificationsAllowed(entities);
 
@@ -6791,6 +6794,7 @@ public abstract class EntityRepository<T extends EntityInterface<?>> {
   }
 
   private void createNewEntityFlushBody(T entity) {
+    DataProductMembershipApproval.requireCreateWithoutMembership(entity);
     try (var ignored = phase("createStoreEntity")) {
       storeEntity(entity, false);
       storeExtension(entity);
@@ -7148,6 +7152,7 @@ public abstract class EntityRepository<T extends EntityInterface<?>> {
   }
 
   private void createManyEntitiesFlushBody(List<T> entities) {
+    entities.forEach(DataProductMembershipApproval::requireCreateWithoutMembership);
     try (var ignored = phase("storeEntities")) {
       storeEntities(entities);
       storeExtensions(entities);
@@ -14959,13 +14964,17 @@ public abstract class EntityRepository<T extends EntityInterface<?>> {
     }
   }
 
+  /**
+   * Loads the policy fields a single-entity authorization loads ({@link
+   * ResourceContext#authorizationFields}), inherited values included, in one batch per field. Not
+   * {@link #setFieldsInBulk}: that also clears unrequested fields (e.g. a table's schemaDefinition)
+   * on these same objects, which the bulk write reuses as its originals.
+   */
   public void enrichEntitiesForAuth(List<T> entities) {
-    if (entities == null || entities.isEmpty()) return;
-    Map<UUID, List<EntityReference>> ownersMap = batchFetchOwners(entities);
-    Map<UUID, List<EntityReference>> domainsMap = batchFetchDomains(entities);
-    for (T entity : entities) {
-      entity.setOwners(ownersMap.getOrDefault(entity.getId(), entity.getOwners()));
-      entity.setDomains(domainsMap.getOrDefault(entity.getId(), entity.getDomains()));
+    if (!nullOrEmpty(entities)) {
+      Fields fields = ResourceContext.authorizationFields(this);
+      fetchAndSetFields(entities, fields);
+      setInheritedFields(entities, fields);
     }
   }
 
@@ -16470,7 +16479,8 @@ public abstract class EntityRepository<T extends EntityInterface<?>> {
       List<BulkResponse> successRequests,
       List<BulkResponse> failedRequests) {
     int staged = 0;
-    if (ApprovalGate.mayHold(entityType, userName)) {
+    if ((supportsDataProducts && DataProductMembershipApproval.isEnabled())
+        || ApprovalGate.mayHold(entityType, userName)) {
       Map<String, T> publishedByFqn = publishedWithPutFields(updateEntities, existingByFqn);
       Iterator<T> candidates = updateEntities.iterator();
       while (candidates.hasNext()) {
