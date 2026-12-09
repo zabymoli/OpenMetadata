@@ -4443,6 +4443,7 @@
     "zoom-out": "Zoom Out"
   },
   "message": {
+    "argo-clear-runner-profile": "This Argo connection no longer uses Kubernetes Service Account authentication. Choose Default runner before saving or running the ingestion.",
     "argo-runner-profile-description": "Choose the administrator-configured identity for this ingestion job. Its Kubernetes permissions determine which Argo namespaces it can read.",
     "accepts-file-up-to-size": "Accepts {{fileType}} up to {{size}}",
     "access-block-time-message": "Access will be blocked for seconds after max failed login attempts performed.",

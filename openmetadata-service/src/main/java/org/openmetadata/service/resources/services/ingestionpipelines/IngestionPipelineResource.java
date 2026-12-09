@@ -965,7 +965,7 @@ public class IngestionPipelineResource
         securityContext, id, MetadataOperation.EDIT_INGESTION_PIPELINE_STATUS);
     Fields fields = getFields(FIELD_OWNERS);
     IngestionPipeline pipeline = repository.get(uriInfo, id, fields);
-    authorizeProfiledRun(securityContext, pipeline);
+    authorizeRunnerProfileWrite(securityContext, pipeline, pipeline.getRunnerProfile());
     // This call updates the state in Airflow as well as the `enabled` field on the
     // IngestionPipeline
     if (pipelineServiceClient == null) {

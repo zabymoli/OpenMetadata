@@ -999,6 +999,7 @@
       ],
       "tests": [
         "*IngestionPipeline*IT",
+        "ArgoRunnerProfileResourceIT",
         "*TestConnection*IT",
         "Workflow*IT",
         "K8s*IT",

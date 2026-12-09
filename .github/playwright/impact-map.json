@@ -398,6 +398,7 @@
         "playwright/e2e/Pages/App*.spec.ts",
         "playwright/e2e/Features/AutoPilot.spec.ts",
         "playwright/e2e/Features/AgentLogStreamHandover.spec.ts",
+        "playwright/e2e/Features/ArgoWorkflowsIngestion.spec.ts",
         "playwright/e2e/Features/IngestionListNameSorting.spec.ts",
         "playwright/e2e/Features/ServiceAgents*.spec.ts",
         "playwright/e2e/Features/StorageMetadataAgentForm.spec.ts",

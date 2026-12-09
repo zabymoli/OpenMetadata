@@ -225,6 +225,54 @@ describe('Test AddIngestion component', () => {
     }
   });
 
+  it('lets an admin clear a saved profile after the Argo connection switches to bearer auth', async () => {
+    const store = mockUseApplicationStore();
+    if (!store.currentUser) {
+      throw new Error('Expected the mocked current user');
+    }
+    mockUseApplicationStore.mockReturnValue({
+      ...store,
+      currentUser: { ...store.currentUser, isAdmin: true },
+    });
+    try {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      const onUpdateIngestion = jest.fn().mockResolvedValue(undefined);
+      const props: AddIngestionProps = {
+        ...argoIngestionProps,
+        serviceData: {
+          ...argoIngestionProps.serviceData,
+          connection: { config: { authType: { type: 'BearerToken' } } },
+        },
+        data: {
+          id: 'existing',
+          name: 'argo-ingestion',
+          runnerProfile: 'sales',
+          airflowConfig: {},
+          sourceConfig: { config: {} },
+        } as AddIngestionProps['data'],
+        status: FormSubmitType.EDIT,
+        onUpdateIngestion,
+      };
+      const { rerender } = render(<AddIngestion {...props} />);
+      const select = await screen.findByTestId('runner-profile');
+      await user.click(within(select).queryByRole('button') ?? select);
+      await user.click(
+        await screen.findByRole('option', { name: 'label.default-runner' })
+      );
+      rerender(<AddIngestion {...props} activeIngestionStep={2} />);
+      await user.click(screen.getByTestId('mock-deploy'));
+
+      expect(onUpdateIngestion).toHaveBeenCalledWith(
+        expect.objectContaining({ runnerProfile: undefined }),
+        expect.anything(),
+        'existing',
+        'argo-ingestion'
+      );
+    } finally {
+      mockUseApplicationStore.mockReturnValue(store);
+    }
+  });
+
   it('should report the configure step as ready only once the workflow form mounts', async () => {
     const onStepReadyChange = jest.fn();
     render(

@@ -89,6 +89,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -194,9 +195,14 @@ class K8sPipelineClientTest {
     testService = createTestService();
   }
 
-  @Test
-  void testDeployPipelineWithSchedule() throws Exception {
-    IngestionPipeline pipeline = createTestPipeline("test-pipeline", "0 * * * *");
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void testDeployPipelineWithSchedule(boolean profiled) throws Exception {
+    K8sPipelineClient launcher =
+        createClientWithParams(Map.of("runnerProfiles", "{\"sales\":\"argo-sales-reader\"}"));
+    IngestionPipeline pipeline =
+        createTestPipeline("test-pipeline", "0 * * * *")
+            .withRunnerProfile(profiled ? "sales" : null);
 
     when(coreApi.readNamespacedConfigMap(any(), eq(NAMESPACE))).thenReturn(readConfigMapRequest);
     when(readConfigMapRequest.execute()).thenThrow(new ApiException(404, "Not found"));
@@ -214,13 +220,23 @@ class K8sPipelineClientTest {
     when(batchApi.createNamespacedCronJob(eq(NAMESPACE), any())).thenReturn(createCronJobRequest);
     when(createCronJobRequest.execute()).thenReturn(new V1CronJob());
 
-    PipelineServiceClientResponse response = client.deployPipeline(pipeline, testService);
+    PipelineServiceClientResponse response = launcher.deployPipeline(pipeline, testService);
 
     assertEquals(200, response.getCode());
     assertTrue(pipeline.getDeployed());
     verify(coreApi).createNamespacedConfigMap(eq(NAMESPACE), any());
     verify(coreApi).createNamespacedSecret(eq(NAMESPACE), any());
-    verify(batchApi).createNamespacedCronJob(eq(NAMESPACE), any());
+    var cron = ArgumentCaptor.forClass(V1CronJob.class);
+    verify(batchApi).createNamespacedCronJob(eq(NAMESPACE), cron.capture());
+    assertEquals(
+        profiled ? "argo-sales-reader" : "test-sa",
+        cron.getValue()
+            .getSpec()
+            .getJobTemplate()
+            .getSpec()
+            .getTemplate()
+            .getSpec()
+            .getServiceAccountName());
   }
 
   @Test
@@ -1759,10 +1775,15 @@ class K8sPipelineClientTest {
     assertEquals("99999", metadata.get("resourceVersion"));
   }
 
-  @Test
-  void testRunPipelineWithOMJobOperatorCreatesMainAndExitPods() throws Exception {
-    K8sPipelineClient clientWithOMJob = createClientWithUseOMJobOperator(true);
-    IngestionPipeline pipeline = createTestPipeline("test-pipeline", null);
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void testRunPipelineWithOMJobOperatorCreatesMainAndExitPods(boolean profiled) throws Exception {
+    K8sPipelineClient clientWithOMJob =
+        createClientWithParams(
+            Map.of(
+                "useOMJobOperator", "true", "runnerProfiles", "{\"sales\":\"argo-sales-reader\"}"));
+    IngestionPipeline pipeline =
+        createTestPipeline("test-pipeline", null).withRunnerProfile(profiled ? "sales" : null);
 
     when(customObjectsApi.createNamespacedCustomObject(
             eq("pipelines.openmetadata.org"), eq("v1"), eq(NAMESPACE), eq("omjobs"), any()))
@@ -1791,6 +1812,8 @@ class K8sPipelineClientTest {
     Map<String, Object> exitHandlerSpec = (Map<String, Object>) spec.get("exitHandlerSpec");
     assertEquals(List.of("python", "main.py"), mainPodSpec.get("command"));
     assertEquals(List.of("python", "exit_handler.py"), exitHandlerSpec.get("command"));
+    assertEquals(profiled ? "argo-sales-reader" : "test-sa", mainPodSpec.get("serviceAccountName"));
+    assertEquals("test-sa", exitHandlerSpec.get("serviceAccountName"));
   }
 
   @Test

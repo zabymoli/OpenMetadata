@@ -71,6 +71,21 @@ import ScheduleIntervalStep from './Steps/ScheduleIntervalStep';
 
 const DEFAULT_RUNNER_PROFILE = '__default__';
 
+function getRunnerProfileOptions(
+  availableProfiles: string[],
+  selected: string | undefined,
+  defaultLabel: string
+) {
+  const ids = selected
+    ? [...new Set([...availableProfiles, selected])]
+    : availableProfiles;
+
+  return [
+    { id: DEFAULT_RUNNER_PROFILE, label: defaultLabel },
+    ...ids.map((id) => ({ id, label: startCase(id) })),
+  ];
+}
+
 function RunnerProfileField({
   pipelineType,
   runnerProfile,
@@ -84,12 +99,15 @@ function RunnerProfileField({
 }>) {
   const { currentUser } = useApplicationStore();
   const { t } = useTranslation();
-  const canChooseRunnerProfile =
+  const canEditArgoProfile =
     Boolean(currentUser?.isAdmin) &&
     pipelineType === PipelineType.Metadata &&
-    serviceData.serviceType === PipelineServiceType.ArgoWorkflows &&
+    serviceData.serviceType === PipelineServiceType.ArgoWorkflows;
+  const usesKubernetesServiceAccount =
     get(serviceData, 'connection.config.authType.type') ===
-      'KubernetesServiceAccount';
+    'KubernetesServiceAccount';
+  const canChooseRunnerProfile =
+    canEditArgoProfile && usesKubernetesServiceAccount;
   const [runnerProfiles, setRunnerProfiles] = useState<string[]>([]);
 
   useEffect(() => {
@@ -115,7 +133,8 @@ function RunnerProfileField({
     };
   }, [canChooseRunnerProfile]);
 
-  if (!canChooseRunnerProfile || (!runnerProfiles.length && !runnerProfile)) {
+  const availableProfiles = usesKubernetesServiceAccount ? runnerProfiles : [];
+  if (!canEditArgoProfile || (!availableProfiles.length && !runnerProfile)) {
     return null;
   }
 
@@ -126,30 +145,21 @@ function RunnerProfileField({
           {t('label.runner-profile')}
         </Typography>
         <Typography className="tw:text-tertiary" size="text-sm">
-          {t('message.argo-runner-profile-description')}
+          {t(
+            usesKubernetesServiceAccount
+              ? 'message.argo-runner-profile-description'
+              : 'message.argo-clear-runner-profile'
+          )}
         </Typography>
       </div>
       <Select
         aria-label={t('label.runner-profile')}
         data-testid="runner-profile"
-        items={[
-          {
-            id: DEFAULT_RUNNER_PROFILE,
-            label: t('label.default-runner'),
-          },
-          ...runnerProfiles.map((id) => ({
-            id,
-            label: startCase(id),
-          })),
-          ...(runnerProfile && !runnerProfiles.includes(runnerProfile)
-            ? [
-                {
-                  id: runnerProfile,
-                  label: startCase(runnerProfile),
-                },
-              ]
-            : []),
-        ]}
+        items={getRunnerProfileOptions(
+          availableProfiles,
+          runnerProfile,
+          t('label.default-runner')
+        )}
         selectedKey={runnerProfile ?? DEFAULT_RUNNER_PROFILE}
         onSelectionChange={(key) =>
           onChange(

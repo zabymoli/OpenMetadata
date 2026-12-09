@@ -114,11 +114,11 @@ class ArgoWorkflowsSource(PipelineServiceSource):
 
     @staticmethod
     def _result_namespace(scope: str | None, item: dict[str, Any]) -> str:
-        if scope is not None:
-            return scope
         namespace = (item.get("metadata") or {}).get("namespace")
         if not isinstance(namespace, str) or not namespace:
-            raise ArgoResponseError("An Argo result from All namespaces is missing metadata.namespace.")
+            raise ArgoResponseError("An Argo result is missing metadata.namespace.")
+        if scope is not None and namespace != scope:
+            raise ArgoResponseError("An Argo result does not belong to the requested namespace.")
         return namespace
 
     def _shared_template_spec(self, definition: Definition):

@@ -502,3 +502,17 @@ def test_all_namespaces_groups_same_named_definitions_and_runs_by_actual_namespa
 def test_all_namespaces_rejects_a_result_without_namespace():
     with pytest.raises(ArgoResponseError, match=r"missing metadata\.namespace"):
         ArgoWorkflowsSource._result_namespace(None, {"metadata": {"name": "unscoped"}})
+
+
+@pytest.mark.parametrize("namespace", [None, "finance"])
+def test_selected_scope_does_not_catalog_records_from_outside_the_namespace(namespace):
+    client = Mock(list_scopes=("sales",))
+    client.definitions.return_value = [{"metadata": {"namespace": namespace, "name": "daily"}}]
+    source = Mock(
+        client=client,
+        source_config=Mock(statusLookbackDays=1),
+        _result_namespace=ArgoWorkflowsSource._result_namespace,
+    )
+    with pytest.raises(ArgoResponseError, match=r"missing metadata\.namespace|requested namespace"):
+        ArgoWorkflowsSource.get_pipelines_list(source)
+    client.workflows.assert_not_called()
