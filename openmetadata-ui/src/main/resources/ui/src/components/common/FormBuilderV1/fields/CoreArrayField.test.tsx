@@ -156,6 +156,28 @@ describe('CoreArrayField', () => {
     expect(screen.getByRole('textbox')).toBeInTheDocument();
   });
 
+  it('does not render or retain empty minItems entries', () => {
+    const onChange = jest.fn();
+
+    render(
+      <CoreArrayField
+        {...baseFieldProps}
+        formData={['', undefined]}
+        onChange={onChange}
+      />
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'label.remove-entity' })
+    ).not.toBeInTheDocument();
+
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'sales' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onChange).toHaveBeenCalledWith(['sales']);
+  });
+
   it('uses the ui:placeholder from the uiSchema while empty', () => {
     render(
       <CoreArrayField

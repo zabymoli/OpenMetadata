@@ -66,7 +66,13 @@ const toValues = (formData: unknown, isSpaceSeparated: boolean): string[] => {
       : [];
   }
 
-  return (formData as string[] | undefined) ?? [];
+  // RJSF can create an empty entry to satisfy minItems before the user types.
+  // Don't render that placeholder as a chip or carry it into the saved values.
+  return Array.isArray(formData)
+    ? formData.filter(
+        (value): value is string => typeof value === 'string' && !!value.trim()
+      )
+    : [];
 };
 
 const getCoreArrayFieldState = (
