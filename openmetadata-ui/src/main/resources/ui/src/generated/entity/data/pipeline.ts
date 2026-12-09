@@ -831,6 +831,7 @@ export enum TransformationType {
 export enum PipelineServiceType {
     Airbyte = "Airbyte",
     Airflow = "Airflow",
+    ArgoWorkflows = "ArgoWorkflows",
     CustomPipeline = "CustomPipeline",
     DBTCloud = "DBTCloud",
     Dagster = "Dagster",

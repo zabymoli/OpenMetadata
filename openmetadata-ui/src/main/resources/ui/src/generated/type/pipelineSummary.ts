@@ -77,6 +77,7 @@ export enum LastRunStatus {
 export enum PipelineServiceType {
     Airbyte = "Airbyte",
     Airflow = "Airflow",
+    ArgoWorkflows = "ArgoWorkflows",
     CustomPipeline = "CustomPipeline",
     DBTCloud = "DBTCloud",
     Dagster = "Dagster",

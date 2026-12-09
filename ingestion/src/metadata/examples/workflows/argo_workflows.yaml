@@ -1,0 +1,29 @@
+source:
+  type: argoworkflows
+  serviceName: argo_workflows
+  serviceConnection:
+    config:
+      type: ArgoWorkflows
+      hostPort: https://argo.example.com
+      namespaces:
+        - finance
+        - sales
+      apiToken: "<read-only Argo Server bearer token>"
+      numberOfStatus: 10
+  sourceConfig:
+    config:
+      type: PipelineMetadata
+      includeTags: true
+      includeLineage: false
+      markDeletedPipelines: false
+      statusLookbackDays: 1
+sink:
+  type: metadata-rest
+  config: {}
+workflowConfig:
+  loggerLevel: INFO
+  openMetadataServerConfig:
+    hostPort: https://openmetadata.example.com/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: "<OpenMetadata ingestion bot token>"

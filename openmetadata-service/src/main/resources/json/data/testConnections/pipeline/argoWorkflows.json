@@ -1,0 +1,22 @@
+{
+  "name": "ArgoWorkflows",
+  "displayName": "Argo Workflows Test Connection",
+  "description": "Validate read access to metadata and workflow runs in each configured namespace.",
+  "steps": [
+    {
+      "name": "CheckAccess",
+      "description": "Verify that the token can list workflow runs in every configured namespace.",
+      "errorMessage": "Check the Argo Server URL, token, TLS settings, and permission to list workflows.",
+      "shortCircuit": true,
+      "mandatory": true,
+      "category": "ConnectionGate"
+    },
+    {
+      "name": "GetPipelines",
+      "description": "Verify access to CronWorkflows and WorkflowTemplates in each configured namespace.",
+      "errorMessage": "Check permission to list cronworkflows and workflowtemplates in every configured namespace.",
+      "shortCircuit": false,
+      "mandatory": true
+    }
+  ]
+}

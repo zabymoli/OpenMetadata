@@ -1,0 +1,74 @@
+{
+  "$id": "https://open-metadata.org/schema/entity/services/connections/pipeline/argoWorkflowsConnection.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ArgoWorkflowsConnection",
+  "description": "Configuration for ingesting pipeline metadata from Argo Workflows.",
+  "javaType": "org.openmetadata.schema.services.connections.pipeline.ArgoWorkflowsConnection",
+  "definitions": {
+    "argoWorkflowsType": {
+      "description": "Service type.",
+      "type": "string",
+      "enum": ["ArgoWorkflows"],
+      "default": "ArgoWorkflows"
+    }
+  },
+  "properties": {
+    "type": {
+      "title": "Service Type",
+      "$ref": "#/definitions/argoWorkflowsType",
+      "default": "ArgoWorkflows"
+    },
+    "hostPort": {
+      "title": "Argo Server URL",
+      "description": "The Argo Server base URL, including any proxy path, without /api/v1.",
+      "type": "string",
+      "pattern": "^https?://[^/]+"
+    },
+    "namespaces": {
+      "title": "Namespaces",
+      "description": "Kubernetes namespaces to ingest. Access is checked separately for every namespace.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "maxLength": 63,
+        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+      }
+    },
+    "apiToken": {
+      "title": "Bearer Token",
+      "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
+      "type": "string",
+      "format": "password",
+      "minLength": 1
+    },
+    "numberOfStatus": {
+      "title": "Run History Limit",
+      "description": "Maximum number of recent live workflow runs to ingest per pipeline.",
+      "type": "integer",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 100
+    },
+    "verifySSL": {
+      "title": "Verify SSL",
+      "description": "System certificates are used by default. Use a custom CA for private certificates.",
+      "$ref": "../../../../security/ssl/verifySSLConfig.json#/definitions/verifySSL",
+      "default": "no-ssl"
+    },
+    "sslConfig": {
+      "title": "SSL Configuration",
+      "$ref": "../../../../security/ssl/verifySSLConfig.json#/definitions/sslConfig"
+    },
+    "pipelineFilterPattern": {
+      "title": "Default Pipeline Filter Pattern",
+      "$ref": "../../../../type/filterPattern.json#/definitions/filterPattern"
+    },
+    "supportsMetadataExtraction": {
+      "title": "Supports Metadata Extraction",
+      "$ref": "../connectionBasicType.json#/definitions/supportsMetadataExtraction"
+    }
+  },
+  "additionalProperties": false,
+  "required": ["hostPort", "namespaces", "apiToken"]
+}

@@ -1,0 +1,36 @@
+# Argo Workflows
+
+Catalog existing Argo WorkflowTemplates and CronWorkflows as pipelines. The connector reads metadata; it never schedules, submits, or changes your workflows.
+
+$$section
+### Argo Server URL $(id="hostPort")
+Enter the base URL reachable from the ingestion runner, including any reverse proxy prefix. Omit `/api/v1`.
+$$
+
+$$section
+### Namespaces $(id="namespaces")
+Enter one or more Kubernetes namespaces. The namespace and resource kind are part of the pipeline's identity, so identical workflow names in separate namespaces stay separate.
+$$
+
+$$section
+### Bearer Token $(id="apiToken")
+Use a token accepted by Argo Server with read-only access to `workflows`, `workflowtemplates`, and `cronworkflows` in each configured namespace.
+$$
+
+$$section
+### Run History Limit $(id="numberOfStatus")
+Import up to this many recent runs per pipeline from Argo's live API. Runs removed by retention policies are not fetched from the archive.
+$$
+
+$$section
+### Verify SSL $(id="verifySSL")
+Use system certificate validation by default, or configure a custom CA for a private server. Skip verification only for local testing.
+$$
+
+## What is ingested
+
+- Each namespaced CronWorkflow or WorkflowTemplate becomes a pipeline. Scheduled runs belong to their CronWorkflow; directly submitted template runs belong to their WorkflowTemplate.
+- Entry-point DAG tasks and step groups become pipeline tasks. Recent workflow and task outcomes appear in run history. The same run ID updates its existing history entry on each ingestion.
+- With **Include Tags** on, definition labels appear under the `ArgoLabels` classification. Argo's internal workflow labels, pod logs, parameters, and artifact contents are not cataloged.
+
+Argo version 4.1 was validated. This connector does not ingest standalone workflows, cluster-scoped templates, archived runs, or dataset lineage. Changing the namespace selection does not delete assets already cataloged, even if the generic **Mark Deleted Pipelines** setting is enabled.

@@ -548,6 +548,8 @@ export interface AirflowConnectionObject {
      *
      * Flag to verify SSL Certificate for OpenMetadata Server.
      *
+     * System certificates are used by default. Use a custom CA for private certificates.
+     *
      * Boolean marking if we need to verify the SSL certs for KafkaConnect REST API. True by
      * default.
      */
@@ -757,6 +759,8 @@ export interface AirflowConnectionObject {
      *
      * Prefect API base URL. Use https://api.prefect.cloud for Prefect Cloud, or your
      * self-hosted server's URL, e.g. http://localhost:4200.
+     *
+     * The Argo Server base URL, including any proxy path, without /api/v1.
      *
      * KafkaConnect Service Management/UI URI.
      *
@@ -2429,6 +2433,8 @@ export interface AirflowConnectionObject {
      *
      * Number of past flow run statuses to ingest per flow.
      *
+     * Maximum number of recent live workflow runs to ingest per pipeline.
+     *
      * Number of recent runs to fetch per flow or extract refresh.
      */
     numberOfStatus?: number;
@@ -2509,6 +2515,15 @@ export interface AirflowConnectionObject {
      * 'mysql-cluster-a'.
      */
     namespaceToServiceMapping?: { [key: string]: string };
+    /**
+     * Argo Server bearer token for an identity with get and list access to workflows,
+     * workflowtemplates and cronworkflows in the configured namespaces.
+     */
+    apiToken?: string;
+    /**
+     * Kubernetes namespaces to ingest. Access is checked separately for every namespace.
+     */
+    namespaces?: string[];
     /**
      * We support username/password or No Authentication
      */
@@ -3685,6 +3700,8 @@ export interface ConsumerConfigSSLClass {
  * Config.
  *
  * Flag to verify SSL Certificate for OpenMetadata Server.
+ *
+ * System certificates are used by default. Use a custom CA for private certificates.
  */
 export enum VerifySSL {
     Ignore = "ignore",
@@ -5717,6 +5734,7 @@ export enum AirflowConnectionType {
     Alation = "Alation",
     AlationSink = "AlationSink",
     Amundsen = "Amundsen",
+    ArgoWorkflows = "ArgoWorkflows",
     Athena = "Athena",
     Atlas = "Atlas",
     AzureSQL = "AzureSQL",

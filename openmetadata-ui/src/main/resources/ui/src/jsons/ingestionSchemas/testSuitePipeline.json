@@ -14365,6 +14365,84 @@
                       ]
                     },
                     {
+                      "title": "ArgoWorkflowsConnection",
+                      "description": "Configuration for ingesting pipeline metadata from Argo Workflows.",
+                      "javaType": "org.openmetadata.schema.services.connections.pipeline.ArgoWorkflowsConnection",
+                      "definitions": {
+                        "argoWorkflowsType": {
+                          "description": "Service type.",
+                          "type": "string",
+                          "enum": [
+                            "ArgoWorkflows"
+                          ],
+                          "default": "ArgoWorkflows"
+                        }
+                      },
+                      "properties": {
+                        "type": {
+                          "title": "Service Type",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/17/definitions/argoWorkflowsType",
+                          "default": "ArgoWorkflows"
+                        },
+                        "hostPort": {
+                          "title": "Argo Server URL",
+                          "description": "The Argo Server base URL, including any proxy path, without /api/v1.",
+                          "type": "string",
+                          "pattern": "^https?://[^/]+"
+                        },
+                        "namespaces": {
+                          "title": "Namespaces",
+                          "description": "Kubernetes namespaces to ingest. Access is checked separately for every namespace.",
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 63,
+                            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                          }
+                        },
+                        "apiToken": {
+                          "title": "Bearer Token",
+                          "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
+                          "type": "string",
+                          "format": "password",
+                          "minLength": 1
+                        },
+                        "numberOfStatus": {
+                          "title": "Run History Limit",
+                          "description": "Maximum number of recent live workflow runs to ingest per pipeline.",
+                          "type": "integer",
+                          "default": 10,
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "verifySSL": {
+                          "title": "Verify SSL",
+                          "description": "System certificates are used by default. Use a custom CA for private certificates.",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/0/properties/config/oneOf/0/properties/verifySSL",
+                          "default": "no-ssl"
+                        },
+                        "sslConfig": {
+                          "title": "SSL Configuration",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/0/properties/config/oneOf/0/properties/sslConfig"
+                        },
+                        "pipelineFilterPattern": {
+                          "title": "Default Pipeline Filter Pattern",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/1/properties/config/oneOf/0/properties/chartFilterPattern"
+                        },
+                        "supportsMetadataExtraction": {
+                          "title": "Supports Metadata Extraction",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/4/properties/config/oneOf/0/properties/supportsMetadataExtraction"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "hostPort",
+                        "namespaces",
+                        "apiToken"
+                      ]
+                    },
+                    {
                       "title": "KafkaConnectConnection",
                       "description": "KafkaConnect Connection Config",
                       "type": "object",
@@ -14402,7 +14480,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/17/definitions/KafkaConnectType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/18/definitions/KafkaConnectType",
                           "default": "KafkaConnect"
                         },
                         "hostPort": {
@@ -14415,7 +14493,7 @@
                         "KafkaConnectConfig": {
                           "title": "KafkaConnect Credentials Configuration",
                           "description": "We support username/password or No Authentication",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/17/definitions/basicAuthentication"
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/18/definitions/basicAuthentication"
                         },
                         "verifySSL": {
                           "title": "Verify SSL",
@@ -14462,7 +14540,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/18/definitions/DBTCloudType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/19/definitions/DBTCloudType",
                           "default": "DBTCloud"
                         },
                         "host": {
@@ -14557,7 +14635,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/19/definitions/matillionType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/20/definitions/matillionType",
                           "default": "Matillion"
                         },
                         "connection": {
@@ -14690,7 +14768,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/20/definitions/DataFactoryType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/21/definitions/DataFactoryType",
                           "default": "DataFactory"
                         },
                         "subscription_id": {
@@ -14755,7 +14833,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/21/definitions/stitchType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/22/definitions/stitchType",
                           "default": "Stitch"
                         },
                         "hostPort": {
@@ -14814,13 +14892,13 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/22/definitions/SnowplowType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/23/definitions/SnowplowType",
                           "default": "Snowplow"
                         },
                         "deployment": {
                           "title": "Deployment Type",
                           "description": "Snowplow deployment type (BDP for managed or Community for self-hosted)",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/22/definitions/SnowplowDeployment",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/23/definitions/SnowplowDeployment",
                           "default": "BDP"
                         },
                         "consoleUrl": {
@@ -14924,7 +15002,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/23/definitions/MulesoftType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/24/definitions/MulesoftType",
                           "default": "Mulesoft"
                         },
                         "hostPort": {
@@ -14993,7 +15071,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/24/definitions/MicrosoftFabricPipelineType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/25/definitions/MicrosoftFabricPipelineType",
                           "default": "MicrosoftFabricPipeline"
                         },
                         "workspaceId": {
@@ -15060,7 +15138,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/25/definitions/data360PipelineType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/26/definitions/data360PipelineType",
                           "default": "Data360Pipeline"
                         },
                         "consumerKey": {
@@ -15155,7 +15233,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/26/definitions/sapBw4HanaPipelineType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/27/definitions/sapBw4HanaPipelineType",
                           "default": "SapBw4HanaPipeline"
                         },
                         "hostPort": {
@@ -15217,7 +15295,7 @@
                         "type": {
                           "title": "Service Type",
                           "description": "Service Type",
-                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/27/definitions/TableauPipelineType",
+                          "$ref": "#/definitions/serviceConnections/properties/serviceConnection/oneOf/5/properties/config/oneOf/28/definitions/TableauPipelineType",
                           "default": "TableauPipeline"
                         },
                         "hostPort": {

@@ -56,6 +56,8 @@ const pipelineSchemaLoaders: Partial<
     loadConnectionSchema('connections/pipeline/flinkConnection.json'),
   [PipelineServiceType.Prefect]: () =>
     loadConnectionSchema('connections/pipeline/prefectConnection.json'),
+  [PipelineServiceType.ArgoWorkflows]: () =>
+    loadConnectionSchema('connections/pipeline/argoWorkflowsConnection.json'),
   [PipelineServiceType.Data360Pipeline]: () =>
     loadConnectionSchema('connections/pipeline/data360PipelineConnection.json'),
   [PipelineServiceType.TableauPipeline]: () =>

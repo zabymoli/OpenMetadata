@@ -33555,6 +33555,164 @@
                   ]
                 },
                 {
+                  "title": "ArgoWorkflowsConnection",
+                  "description": "Configuration for ingesting pipeline metadata from Argo Workflows.",
+                  "javaType": "org.openmetadata.schema.services.connections.pipeline.ArgoWorkflowsConnection",
+                  "definitions": {
+                    "argoWorkflowsType": {
+                      "description": "Service type.",
+                      "type": "string",
+                      "enum": [
+                        "ArgoWorkflows"
+                      ],
+                      "default": "ArgoWorkflows"
+                    }
+                  },
+                  "properties": {
+                    "type": {
+                      "title": "Service Type",
+                      "default": "ArgoWorkflows",
+                      "description": "Service type.",
+                      "type": "string",
+                      "enum": [
+                        "ArgoWorkflows"
+                      ]
+                    },
+                    "hostPort": {
+                      "title": "Argo Server URL",
+                      "description": "The Argo Server base URL, including any proxy path, without /api/v1.",
+                      "type": "string",
+                      "pattern": "^https?://[^/]+"
+                    },
+                    "namespaces": {
+                      "title": "Namespaces",
+                      "description": "Kubernetes namespaces to ingest. Access is checked separately for every namespace.",
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 63,
+                        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                      }
+                    },
+                    "apiToken": {
+                      "title": "Bearer Token",
+                      "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
+                      "type": "string",
+                      "format": "password",
+                      "minLength": 1
+                    },
+                    "numberOfStatus": {
+                      "title": "Run History Limit",
+                      "description": "Maximum number of recent live workflow runs to ingest per pipeline.",
+                      "type": "integer",
+                      "default": 10,
+                      "minimum": 1,
+                      "maximum": 100
+                    },
+                    "verifySSL": {
+                      "title": "Verify SSL",
+                      "description": "System certificates are used by default. Use a custom CA for private certificates.",
+                      "default": "no-ssl",
+                      "javaType": "org.openmetadata.schema.security.ssl.VerifySSL",
+                      "type": "string",
+                      "enum": [
+                        "no-ssl",
+                        "ignore",
+                        "validate"
+                      ]
+                    },
+                    "sslConfig": {
+                      "title": "SSL Config",
+                      "description": "Client SSL configuration",
+                      "javaType": "org.openmetadata.schema.security.ssl.SSLConfig",
+                      "mask": true,
+                      "oneOf": [
+                        {
+                          "title": "Validate SSL Client Config",
+                          "description": "OpenMetadata Client configured to validate SSL certificates.",
+                          "type": "object",
+                          "javaType": "org.openmetadata.schema.security.ssl.ValidateSSLClientConfig",
+                          "additionalProperties": false,
+                          "properties": {
+                            "caCertificate": {
+                              "title": "CA Certificate",
+                              "description": "The CA certificate used for SSL validation.",
+                              "type": "string",
+                              "format": "password",
+                              "accept": [
+                                ".pem",
+                                ".crt",
+                                ".cer"
+                              ],
+                              "uiFieldType": "fileOrInput"
+                            },
+                            "sslCertificate": {
+                              "title": "SSL Certificate",
+                              "description": "The SSL certificate used for client authentication.",
+                              "type": "string",
+                              "format": "password",
+                              "accept": [
+                                ".pem",
+                                ".crt",
+                                ".cer"
+                              ],
+                              "uiFieldType": "fileOrInput"
+                            },
+                            "sslKey": {
+                              "title": "SSL Key",
+                              "description": "The private key associated with the SSL certificate.",
+                              "type": "string",
+                              "format": "password",
+                              "accept": [
+                                ".pem",
+                                ".crt",
+                                ".cer"
+                              ],
+                              "uiFieldType": "fileOrInput"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "pipelineFilterPattern": {
+                      "title": "Default Pipeline Filter Pattern",
+                      "type": "object",
+                      "javaType": "org.openmetadata.schema.metadataIngestion.FilterPattern",
+                      "description": "Regex to only fetch entities that matches the pattern.",
+                      "properties": {
+                        "includes": {
+                          "description": "List of strings/regex patterns to match and include only database entities that match.",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "excludes": {
+                          "description": "List of strings/regex patterns to match and exclude only database entities that match.",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "supportsMetadataExtraction": {
+                      "description": "Supports Metadata Extraction.",
+                      "type": "boolean",
+                      "default": true,
+                      "title": "Supports Metadata Extraction"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "hostPort",
+                    "namespaces",
+                    "apiToken"
+                  ]
+                },
+                {
                   "title": "KafkaConnectConnection",
                   "description": "KafkaConnect Connection Config",
                   "type": "object",
@@ -72086,6 +72244,164 @@
                   "required": [
                     "authType",
                     "hostPort"
+                  ]
+                },
+                {
+                  "title": "ArgoWorkflowsConnection",
+                  "description": "Configuration for ingesting pipeline metadata from Argo Workflows.",
+                  "javaType": "org.openmetadata.schema.services.connections.pipeline.ArgoWorkflowsConnection",
+                  "definitions": {
+                    "argoWorkflowsType": {
+                      "description": "Service type.",
+                      "type": "string",
+                      "enum": [
+                        "ArgoWorkflows"
+                      ],
+                      "default": "ArgoWorkflows"
+                    }
+                  },
+                  "properties": {
+                    "type": {
+                      "title": "Service Type",
+                      "default": "ArgoWorkflows",
+                      "description": "Service type.",
+                      "type": "string",
+                      "enum": [
+                        "ArgoWorkflows"
+                      ]
+                    },
+                    "hostPort": {
+                      "title": "Argo Server URL",
+                      "description": "The Argo Server base URL, including any proxy path, without /api/v1.",
+                      "type": "string",
+                      "pattern": "^https?://[^/]+"
+                    },
+                    "namespaces": {
+                      "title": "Namespaces",
+                      "description": "Kubernetes namespaces to ingest. Access is checked separately for every namespace.",
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 63,
+                        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                      }
+                    },
+                    "apiToken": {
+                      "title": "Bearer Token",
+                      "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
+                      "type": "string",
+                      "format": "password",
+                      "minLength": 1
+                    },
+                    "numberOfStatus": {
+                      "title": "Run History Limit",
+                      "description": "Maximum number of recent live workflow runs to ingest per pipeline.",
+                      "type": "integer",
+                      "default": 10,
+                      "minimum": 1,
+                      "maximum": 100
+                    },
+                    "verifySSL": {
+                      "title": "Verify SSL",
+                      "description": "System certificates are used by default. Use a custom CA for private certificates.",
+                      "default": "no-ssl",
+                      "javaType": "org.openmetadata.schema.security.ssl.VerifySSL",
+                      "type": "string",
+                      "enum": [
+                        "no-ssl",
+                        "ignore",
+                        "validate"
+                      ]
+                    },
+                    "sslConfig": {
+                      "title": "SSL Config",
+                      "description": "Client SSL configuration",
+                      "javaType": "org.openmetadata.schema.security.ssl.SSLConfig",
+                      "mask": true,
+                      "oneOf": [
+                        {
+                          "title": "Validate SSL Client Config",
+                          "description": "OpenMetadata Client configured to validate SSL certificates.",
+                          "type": "object",
+                          "javaType": "org.openmetadata.schema.security.ssl.ValidateSSLClientConfig",
+                          "additionalProperties": false,
+                          "properties": {
+                            "caCertificate": {
+                              "title": "CA Certificate",
+                              "description": "The CA certificate used for SSL validation.",
+                              "type": "string",
+                              "format": "password",
+                              "accept": [
+                                ".pem",
+                                ".crt",
+                                ".cer"
+                              ],
+                              "uiFieldType": "fileOrInput"
+                            },
+                            "sslCertificate": {
+                              "title": "SSL Certificate",
+                              "description": "The SSL certificate used for client authentication.",
+                              "type": "string",
+                              "format": "password",
+                              "accept": [
+                                ".pem",
+                                ".crt",
+                                ".cer"
+                              ],
+                              "uiFieldType": "fileOrInput"
+                            },
+                            "sslKey": {
+                              "title": "SSL Key",
+                              "description": "The private key associated with the SSL certificate.",
+                              "type": "string",
+                              "format": "password",
+                              "accept": [
+                                ".pem",
+                                ".crt",
+                                ".cer"
+                              ],
+                              "uiFieldType": "fileOrInput"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "pipelineFilterPattern": {
+                      "title": "Default Pipeline Filter Pattern",
+                      "type": "object",
+                      "javaType": "org.openmetadata.schema.metadataIngestion.FilterPattern",
+                      "description": "Regex to only fetch entities that matches the pattern.",
+                      "properties": {
+                        "includes": {
+                          "description": "List of strings/regex patterns to match and include only database entities that match.",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "excludes": {
+                          "description": "List of strings/regex patterns to match and exclude only database entities that match.",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "supportsMetadataExtraction": {
+                      "description": "Supports Metadata Extraction.",
+                      "type": "boolean",
+                      "default": true,
+                      "title": "Supports Metadata Extraction"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "hostPort",
+                    "namespaces",
+                    "apiToken"
                   ]
                 },
                 {

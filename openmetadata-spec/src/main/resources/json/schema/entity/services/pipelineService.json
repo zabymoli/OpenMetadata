@@ -32,6 +32,7 @@
         "Spark",
         "OpenLineage",
         "Prefect",
+        "ArgoWorkflows",
         "KafkaConnect",
         "DBTCloud",
         "Matillion",
@@ -91,6 +92,9 @@
         },
         {
           "name": "Prefect"
+        },
+        {
+          "name": "ArgoWorkflows"
         },
         {
           "name": "KafkaConnect"
@@ -194,6 +198,9 @@
             },
             {
               "$ref": "./connections/pipeline/prefectConnection.json"
+            },
+            {
+              "$ref": "./connections/pipeline/argoWorkflowsConnection.json"
             },
             {
               "$ref": "./connections/pipeline/kafkaConnectConnection.json"

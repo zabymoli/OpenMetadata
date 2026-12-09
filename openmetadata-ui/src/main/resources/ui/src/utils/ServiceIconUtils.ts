@@ -235,6 +235,7 @@ const SERVICE_ICON_LOADERS: Record<string, string> = {
   flink: flink,
   openlineage: openlineage,
   prefect: prefect,
+  argoworkflows: pipelinedefault,
   domopipeline: domo,
   data360pipeline: data360,
   kafkaconnect: kafka,
