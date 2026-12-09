@@ -25,6 +25,7 @@ public class IngestionPipelineMapper
         .withAirflowConfig(create.getAirflowConfig())
         .withOpenMetadataServerConnection(openMetadataServerConnection)
         .withSourceConfig(create.getSourceConfig())
+        .withRunnerProfile(create.getRunnerProfile())
         .withLoggerLevel(create.getLoggerLevel())
         .withRaiseOnError(create.getRaiseOnError())
         .withProvider(create.getProvider())

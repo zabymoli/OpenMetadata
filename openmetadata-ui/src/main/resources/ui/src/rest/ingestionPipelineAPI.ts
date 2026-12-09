@@ -34,6 +34,14 @@ import { IngestionPipelineLogByIdInterface } from '../interface/IngestionPipelin
 import { getEncodedFqn } from '../utils/StringUtils';
 import APIClient from './axiosClient';
 
+export const getIngestionRunnerProfiles = async () => {
+  const response = await APIClient.get<string[]>(
+    '/services/ingestionPipelines/runnerProfiles'
+  );
+
+  return response.data;
+};
+
 export const addIngestionPipeline = async (data: CreateIngestionPipeline) => {
   const response = await APIClient.post<
     CreateIngestionPipeline,

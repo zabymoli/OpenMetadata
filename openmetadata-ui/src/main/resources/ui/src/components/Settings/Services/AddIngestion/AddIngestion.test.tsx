@@ -17,13 +17,18 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { OperationPermission } from '../../../../context/PermissionProvider/PermissionProvider.interface';
 import { FormSubmitType } from '../../../../enums/form.enum';
 import { ServiceCategory } from '../../../../enums/service.enum';
+import { PipelineServiceType } from '../../../../generated/entity/data/pipeline';
 import { Operation } from '../../../../generated/entity/policies/policy';
 import { PipelineType } from '../../../../generated/entity/services/ingestionPipelines/ingestionPipeline';
+import { useApplicationStore } from '../../../../hooks/useApplicationStore';
 import { useEntityPermissions } from '../../../../hooks/useEntityPermissions/useEntityPermissions';
+import { getIngestionRunnerProfiles } from '../../../../rest/ingestionPipelineAPI';
 import { getDerivedPermissionFlags } from '../../../../utils/PermissionDerivation';
 import { DEFAULT_ENTITY_PERMISSION } from '../../../../utils/PermissionsUtils';
 import AddIngestion from './AddIngestion.component';
@@ -129,7 +134,23 @@ jest.mock(
   })
 );
 
+jest.mock('../../../../rest/ingestionPipelineAPI', () => ({
+  getIngestionRunnerProfiles: jest.fn().mockResolvedValue(['finance', 'sales']),
+}));
+
 const mockUseEntityPermissions = useEntityPermissions as jest.Mock;
+const mockUseApplicationStore = jest.mocked(useApplicationStore);
+const argoIngestionProps: AddIngestionProps = {
+  ...mockAddIngestionProps,
+  serviceCategory: ServiceCategory.PIPELINE_SERVICES,
+  serviceData: {
+    ...mockAddIngestionProps.serviceData,
+    serviceType: PipelineServiceType.ArgoWorkflows,
+    connection: {
+      config: { authType: { type: 'KubernetesServiceAccount' } },
+    },
+  },
+};
 
 const setPermissions = (overrides: Partial<OperationPermission>) => {
   const permissions = {
@@ -165,6 +186,43 @@ describe('Test AddIngestion component', () => {
 
     expect(addIngestionContainer).toBeInTheDocument();
     expect(configureIngestion).toBeInTheDocument();
+  });
+
+  it('does not request runner profiles for a non-admin', () => {
+    jest.mocked(getIngestionRunnerProfiles).mockClear();
+    render(<AddIngestion {...argoIngestionProps} />);
+
+    expect(screen.queryByTestId('runner-profile')).not.toBeInTheDocument();
+    expect(getIngestionRunnerProfiles).not.toHaveBeenCalled();
+  });
+
+  it('persists the selected runner for Argo metadata ingestion', async () => {
+    const store = mockUseApplicationStore();
+    if (!store.currentUser) {
+      throw new Error('Expected the mocked current user');
+    }
+    mockUseApplicationStore.mockReturnValue({
+      ...store,
+      currentUser: { ...store.currentUser, isAdmin: true },
+    });
+    try {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      const onAddIngestionSave = jest.fn().mockResolvedValue(undefined);
+      const props = { ...argoIngestionProps, onAddIngestionSave };
+      const { rerender } = render(<AddIngestion {...props} />);
+      const select = await screen.findByTestId('runner-profile');
+      await user.click(within(select).queryByRole('button') ?? select);
+      await user.click(await screen.findByRole('option', { name: 'Finance' }));
+
+      rerender(<AddIngestion {...props} activeIngestionStep={2} />);
+      await user.click(screen.getByTestId('mock-deploy'));
+
+      expect(onAddIngestionSave).toHaveBeenCalledWith(
+        expect.objectContaining({ runnerProfile: 'finance' })
+      );
+    } finally {
+      mockUseApplicationStore.mockReturnValue(store);
+    }
   });
 
   it('should report the configure step as ready only once the workflow form mounts', async () => {

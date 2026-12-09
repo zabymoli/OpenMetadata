@@ -56,6 +56,7 @@ import org.openmetadata.schema.ServiceEntityInterface;
 import org.openmetadata.schema.api.configuration.LogStorageConfiguration;
 import org.openmetadata.schema.api.configuration.pipelineServiceClient.PipelineServiceClientConfiguration;
 import org.openmetadata.schema.entity.applications.configuration.ApplicationConfig;
+import org.openmetadata.schema.entity.services.PipelineService;
 import org.openmetadata.schema.entity.services.ingestionPipelines.AirflowConfig;
 import org.openmetadata.schema.entity.services.ingestionPipelines.IngestionPipeline;
 import org.openmetadata.schema.entity.services.ingestionPipelines.OperationMetricsBatch;
@@ -120,9 +121,9 @@ import org.openmetadata.service.util.TimezoneUtil;
 public class IngestionPipelineRepository extends EntityRepository<IngestionPipeline> {
 
   private static final String UPDATE_FIELDS =
-      "sourceConfig,airflowConfig,loggerLevel,enabled,deployed,processingEngine";
+      "sourceConfig,airflowConfig,loggerLevel,enabled,deployed,processingEngine,runnerProfile";
   private static final String PATCH_FIELDS =
-      "sourceConfig,airflowConfig,loggerLevel,enabled,deployed,processingEngine";
+      "sourceConfig,airflowConfig,loggerLevel,enabled,deployed,processingEngine,runnerProfile";
   private static final String SOURCE_CONFIG_TYPE = "type";
   private static final String SOURCE_CONFIG_TYPE_REQUIRED = "sourceConfig.config.type is required";
   private static final String SOURCE_CONFIG_OBJECT_REQUIRED =
@@ -574,6 +575,13 @@ public class IngestionPipelineRepository extends EntityRepository<IngestionPipel
     ingestionPipeline.setService(service.getEntityReference());
     validateSourceConfigHasType(ingestionPipeline);
     validateTestSuiteConfig(ingestionPipeline, service);
+    if (ingestionPipeline.getRunnerProfile() != null
+        && (!(service instanceof PipelineService pipelineService)
+            || !"ArgoWorkflows".equals(pipelineService.getServiceType().value())
+            || !PipelineType.METADATA.equals(ingestionPipeline.getPipelineType()))) {
+      throw new BadRequestException(
+          "Runner profiles are available only for Argo metadata ingestion.");
+    }
     if (ingestionPipeline.getAirflowConfig() != null
         && ingestionPipeline.getAirflowConfig().getPipelineTimezone() != null) {
       String timezone =
@@ -656,6 +664,9 @@ public class IngestionPipelineRepository extends EntityRepository<IngestionPipel
   }
 
   protected boolean requiresRedeployment(IngestionPipeline original, IngestionPipeline updated) {
+    if (!Objects.equals(original.getRunnerProfile(), updated.getRunnerProfile())) {
+      return true;
+    }
     if (hasScheduleChanged(original, updated)) {
       LOG.debug("Pipeline '{}' requires redeployment: schedule changed", updated.getName());
       return true;
@@ -1669,6 +1680,11 @@ public class IngestionPipelineRepository extends EntityRepository<IngestionPipel
       compareAndUpdate("processingEngine", () -> updateProcessingEngine(original, updated));
       compareAndUpdate("sourceConfig", this::updateSourceConfig);
       compareAndUpdate(
+          "runnerProfile",
+          () ->
+              recordChange(
+                  "runnerProfile", original.getRunnerProfile(), updated.getRunnerProfile()));
+      compareAndUpdate(
           "airflowConfig",
           () -> updateAirflowConfig(original.getAirflowConfig(), updated.getAirflowConfig()));
       compareAndUpdate(
@@ -2172,6 +2188,13 @@ public class IngestionPipelineRepository extends EntityRepository<IngestionPipel
       IngestionPipeline ingestionPipeline, ServiceEntityInterface service) {
     validateSourceConfigHasType(ingestionPipeline);
     validateTestSuiteConfig(ingestionPipeline, service);
+    if (ingestionPipeline.getRunnerProfile() != null
+        && (!(service instanceof PipelineService pipelineService)
+            || !"ArgoWorkflows".equals(pipelineService.getServiceType().value())
+            || !PipelineType.METADATA.equals(ingestionPipeline.getPipelineType()))) {
+      throw new BadRequestException(
+          "Runner profiles are available only for Argo metadata ingestion.");
+    }
     assertOwnsRunnerName(ingestionPipeline);
     applyStreamableLogsConfig(ingestionPipeline);
     return pipelineServiceClient.deployPipeline(ingestionPipeline, service);
@@ -2181,6 +2204,13 @@ public class IngestionPipelineRepository extends EntityRepository<IngestionPipel
       IngestionPipeline ingestionPipeline, ServiceEntityInterface service) {
     validateSourceConfigHasType(ingestionPipeline);
     validateTestSuiteConfig(ingestionPipeline, service);
+    if (ingestionPipeline.getRunnerProfile() != null
+        && (!(service instanceof PipelineService pipelineService)
+            || !"ArgoWorkflows".equals(pipelineService.getServiceType().value())
+            || !PipelineType.METADATA.equals(ingestionPipeline.getPipelineType()))) {
+      throw new BadRequestException(
+          "Runner profiles are available only for Argo metadata ingestion.");
+    }
     assertOwnsRunnerName(ingestionPipeline);
     return pipelineServiceClient.toggleIngestion(ingestionPipeline);
   }
@@ -2264,6 +2294,13 @@ public class IngestionPipelineRepository extends EntityRepository<IngestionPipel
       ServiceEntityInterface service,
       RunOptions options) {
     validateTestSuiteConfig(ingestionPipeline, service);
+    if (ingestionPipeline.getRunnerProfile() != null
+        && (!(service instanceof PipelineService pipelineService)
+            || !"ArgoWorkflows".equals(pipelineService.getServiceType().value())
+            || !PipelineType.METADATA.equals(ingestionPipeline.getPipelineType()))) {
+      throw new BadRequestException(
+          "Runner profiles are available only for Argo metadata ingestion.");
+    }
     if (pipelineServiceClient == null) {
       return new PipelineServiceClientResponse()
           .withCode(200)

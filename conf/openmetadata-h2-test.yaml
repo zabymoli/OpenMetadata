@@ -684,6 +684,8 @@ pipelineServiceClientConfiguration:
     imagePullPolicy: ${K8S_IMAGE_PULL_POLICY:-"IfNotPresent"}
     imagePullSecrets: ${K8S_IMAGE_PULL_SECRETS:-""}
     serviceAccountName: ${K8S_SERVICE_ACCOUNT_NAME:-"openmetadata-ingestion"}
+    # Optional administrator-owned map of profile IDs to ingestion pod Service Accounts.
+    runnerProfiles: ${K8S_RUNNER_PROFILES:-""}
     # Resources configuration
     resources:
       limits:

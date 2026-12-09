@@ -94,7 +94,9 @@ import org.openmetadata.sdk.RunOptions;
 import org.openmetadata.sdk.exception.PipelineServiceClientException;
 import org.openmetadata.service.Entity;
 import org.openmetadata.service.OpenMetadataApplicationConfig;
+import org.openmetadata.service.clients.pipeline.MeteredPipelineServiceClient;
 import org.openmetadata.service.clients.pipeline.PipelineServiceClientFactory;
+import org.openmetadata.service.clients.pipeline.k8s.K8sPipelineClient;
 import org.openmetadata.service.jdbi3.IngestionPipelineRepository;
 import org.openmetadata.service.jdbi3.IngestionPipelineRepository.ForcedDeleteResult;
 import org.openmetadata.service.jdbi3.ListFilter;
@@ -244,6 +246,7 @@ public class IngestionPipelineResource
   @Override
   public Response create(
       UriInfo uriInfo, SecurityContext securityContext, IngestionPipeline entity) {
+    authorizeRunnerProfileWrite(securityContext, null, entity.getRunnerProfile());
     OperationContext operationContext =
         new OperationContext(entityType, getOperationForPipelineType(entity));
     CreateResourceContext<IngestionPipeline> createResourceContext =
@@ -749,6 +752,55 @@ public class IngestionPipelineResource
     return response;
   }
 
+  @GET
+  @Path("/runnerProfiles")
+  @Operation(summary = "List Kubernetes runner profiles available for Argo metadata ingestion")
+  public List<String> getRunnerProfiles(@Context SecurityContext securityContext) {
+    authorizer.authorizeAdmin(securityContext);
+    return getConfiguredRunnerProfiles();
+  }
+
+  private List<String> getConfiguredRunnerProfiles() {
+    PipelineServiceClientInterface client =
+        pipelineServiceClient instanceof MeteredPipelineServiceClient metered
+            ? metered.getDecoratedClient()
+            : pipelineServiceClient;
+    return client instanceof K8sPipelineClient k8s ? k8s.getIngestionRunnerProfiles() : List.of();
+  }
+
+  private void authorizeRunnerProfileWrite(
+      SecurityContext securityContext, IngestionPipeline original, String profile) {
+    if (profile != null || original != null && original.getRunnerProfile() != null) {
+      authorizer.authorizeAdmin(securityContext);
+    }
+    if (profile != null && !getConfiguredRunnerProfiles().contains(profile)) {
+      throw new BadRequestException("The selected Kubernetes runner profile is not configured.");
+    }
+  }
+
+  private void authorizeProfiledRun(SecurityContext context, IngestionPipeline pipeline) {
+    if (pipeline.getRunnerProfile() != null) {
+      authorizer.authorizeAdmin(context);
+    }
+  }
+
+  private void authorizeRunnerProfilePatch(
+      SecurityContext context, IngestionPipeline original, JsonPatch patch) {
+    boolean mayChangeProfile =
+        JsonPatchUtils.replacesWholeDocument(patch)
+            || JsonUtils.extractPatchedFields(patch).contains("runnerProfile")
+            || JsonPatchUtils.readsFrom(patch, "/runnerProfile");
+    if (mayChangeProfile) {
+      authorizer.authorizeAdmin(context);
+      authorizeRunnerProfileWrite(
+          context,
+          original,
+          JsonUtils.applyPatch(original, patch, IngestionPipeline.class).getRunnerProfile());
+    } else {
+      authorizeProfiledRun(context, original);
+    }
+  }
+
   @POST
   @Path("/deploy/{id}")
   @Operation(
@@ -913,6 +965,7 @@ public class IngestionPipelineResource
         securityContext, id, MetadataOperation.EDIT_INGESTION_PIPELINE_STATUS);
     Fields fields = getFields(FIELD_OWNERS);
     IngestionPipeline pipeline = repository.get(uriInfo, id, fields);
+    authorizeProfiledRun(securityContext, pipeline);
     // This call updates the state in Airflow as well as the `enabled` field on the
     // IngestionPipeline
     if (pipelineServiceClient == null) {
@@ -1570,6 +1623,8 @@ public class IngestionPipelineResource
     repository.setFullyQualifiedName(ingestionPipeline);
     IngestionPipeline originalIngestionPipeline =
         repository.findByNameOrNull(ingestionPipeline.getFullyQualifiedName(), Include.NON_DELETED);
+    authorizeRunnerProfileWrite(
+        securityContext, originalIngestionPipeline, ingestionPipeline.getRunnerProfile());
     if (originalIngestionPipeline != null
         && !ConnectionSecretsGuard.readsStoredSecrets(securityContext)) {
       ConnectionSecretsGuard.requireSecretsReenteredOnRetarget(
@@ -1587,6 +1642,7 @@ public class IngestionPipelineResource
       JsonPatch patch,
       ChangeSource changeSource,
       String ifMatchHeader) {
+    authorizeRunnerProfilePatch(securityContext, repository.find(id, Include.NON_DELETED), patch);
     if (mayRetargetSecrets(securityContext, patch)) {
       authorizer.authorize(
           securityContext,
@@ -1605,6 +1661,8 @@ public class IngestionPipelineResource
       JsonPatch patch,
       ChangeSource changeSource,
       String ifMatchHeader) {
+    authorizeRunnerProfilePatch(
+        securityContext, repository.findByName(fqn, Include.NON_DELETED), patch);
     if (mayRetargetSecrets(securityContext, patch)) {
       authorizer.authorize(
           securityContext,
@@ -1643,6 +1701,7 @@ public class IngestionPipelineResource
     }
     Fields fields = getFields(FIELD_OWNERS);
     IngestionPipeline ingestionPipeline = repository.get(uriInfo, id, fields);
+    authorizeProfiledRun(securityContext, ingestionPipeline);
     CreateResourceContext<IngestionPipeline> createResourceContext =
         new CreateResourceContext<>(entityType, ingestionPipeline);
     OperationContext operationContext = new OperationContext(entityType, MetadataOperation.DEPLOY);
@@ -1705,6 +1764,7 @@ public class IngestionPipelineResource
       UUID id, UriInfo uriInfo, SecurityContext securityContext) {
     // FIELD_OWNERS is read because both checks in authorizeTrigger can be conditioned on owners.
     IngestionPipeline ingestionPipeline = repository.get(uriInfo, id, getFields(FIELD_OWNERS));
+    authorizeProfiledRun(securityContext, ingestionPipeline);
     IngestionPipelineTriggers.authorizeTrigger(
         authorizer, limits, securityContext, ingestionPipeline);
     decryptOrNullify(securityContext, ingestionPipeline, true);

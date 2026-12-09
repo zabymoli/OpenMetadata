@@ -1,5 +1,7 @@
 {
   "label": {
+    "runner-profile": "Kubernetes runner profile",
+    "default-runner": "Default runner",
     "-with-colon": "{{text}}:",
     "1-day": "1 day",
     "1-hr": "1 hour",
@@ -4441,6 +4443,7 @@
     "zoom-out": "Zoom Out"
   },
   "message": {
+    "argo-runner-profile-description": "Choose the administrator-configured identity for this ingestion job. Its Kubernetes permissions determine which Argo namespaces it can read.",
     "accepts-file-up-to-size": "Accepts {{fileType}} up to {{size}}",
     "access-block-time-message": "Access will be blocked for seconds after max failed login attempts performed.",
     "access-control-description": "Align with your organizational hierarchy and team access with roles and policies.",

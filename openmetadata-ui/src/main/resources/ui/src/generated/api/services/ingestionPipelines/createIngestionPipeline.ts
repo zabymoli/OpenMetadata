@@ -56,6 +56,10 @@ export interface CreateIngestionPipeline {
      */
     raiseOnError?: boolean;
     /**
+     * Optional approved Kubernetes runner profile for this ingestion job.
+     */
+    runnerProfile?: string;
+    /**
      * Link to the service for which ingestion pipeline is ingesting the metadata.
      */
     service:      EntityReference;

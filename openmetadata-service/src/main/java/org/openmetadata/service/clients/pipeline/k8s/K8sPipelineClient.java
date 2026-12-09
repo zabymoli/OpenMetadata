@@ -399,6 +399,25 @@ public class K8sPipelineClient extends PipelineServiceClient {
     return true;
   }
 
+  public List<String> getIngestionRunnerProfiles() {
+    return k8sConfig.getRunnerProfiles().keySet().stream().sorted().toList();
+  }
+
+  @VisibleForTesting
+  String resolveIngestionServiceAccount(IngestionPipeline pipeline) {
+    String profile = pipeline.getRunnerProfile();
+    if (profile == null) {
+      return k8sConfig.getServiceAccountName();
+    }
+    String serviceAccount = k8sConfig.getRunnerProfiles().get(profile);
+    if (serviceAccount == null) {
+      // A stale or forged profile must never fall back to the default identity.
+      throw new IllegalArgumentException(
+          "The selected Kubernetes runner profile is not configured.");
+    }
+    return serviceAccount;
+  }
+
   @Override
   public PipelineServiceClientResponse deployPipeline(
       IngestionPipeline ingestionPipeline, ServiceEntityInterface service) {
@@ -412,6 +431,7 @@ public class K8sPipelineClient extends PipelineServiceClient {
 
     try {
       LOG.info("Starting pipeline deployment [correlationId={}]", correlationId);
+      resolveIngestionServiceAccount(ingestionPipeline);
 
       // Track created resources for rollback on failure
       List<Runnable> rollbacks = new ArrayList<>();
@@ -1469,7 +1489,7 @@ public class K8sPipelineClient extends PipelineServiceClient {
                                 : k8sConfig.getPodAnnotations()))
                 .spec(
                     new V1PodSpec()
-                        .serviceAccountName(k8sConfig.getServiceAccountName())
+                        .serviceAccountName(resolveIngestionServiceAccount(pipeline))
                         .restartPolicy(RESTART_POLICY_NEVER)
                         .terminationGracePeriodSeconds(60L) // Give exit handler more time
                         .imagePullSecrets(
@@ -1574,7 +1594,7 @@ public class K8sPipelineClient extends PipelineServiceClient {
             .imagePullPolicy(k8sConfig.getImagePullPolicy())
             .imagePullSecrets(
                 k8sConfig.getImagePullSecrets().isEmpty() ? null : k8sConfig.getImagePullSecrets())
-            .serviceAccountName(k8sConfig.getServiceAccountName())
+            .serviceAccountName(resolveIngestionServiceAccount(pipeline))
             .command(List.of(PYTHON_MAIN_PY, MAIN_PY))
             .env(mainEnv)
             .resources(
@@ -1656,7 +1676,7 @@ public class K8sPipelineClient extends PipelineServiceClient {
                                 : k8sConfig.getPodAnnotations()))
                 .spec(
                     new V1PodSpec()
-                        .serviceAccountName(k8sConfig.getServiceAccountName())
+                        .serviceAccountName(resolveIngestionServiceAccount(pipeline))
                         .restartPolicy(RESTART_POLICY_NEVER)
                         .terminationGracePeriodSeconds(60L) // Give exit handler more time
                         .imagePullSecrets(

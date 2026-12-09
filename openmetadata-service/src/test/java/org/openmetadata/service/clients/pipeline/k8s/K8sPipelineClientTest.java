@@ -337,6 +337,56 @@ class K8sPipelineClientTest {
   }
 
   @Test
+  void nativeJobsCarryEachApprovedRunnerProfile() throws Exception {
+    K8sPipelineClient profiled = newProfiledClient("false");
+    profiled.setBatchApi(batchApi);
+    when(batchApi.createNamespacedJob(eq(NAMESPACE), any())).thenReturn(createJobRequest);
+    when(createJobRequest.execute()).thenReturn(new V1Job());
+
+    profiled.runPipeline(
+        createTestPipeline("sales-ingestion", null).withRunnerProfile("sales"), testService);
+    profiled.runPipeline(
+        createTestPipeline("finance-ingestion", null).withRunnerProfile("finance"), testService);
+
+    ArgumentCaptor<V1Job> jobs = ArgumentCaptor.forClass(V1Job.class);
+    verify(batchApi, times(2)).createNamespacedJob(eq(NAMESPACE), jobs.capture());
+    assertEquals(
+        List.of("argo-sales-reader", "argo-finance-reader"),
+        jobs.getAllValues().stream()
+            .map(job -> job.getSpec().getTemplate().getSpec().getServiceAccountName())
+            .toList());
+  }
+
+  @Test
+  void cronOMJobUsesProfileOnlyForTheMainPodAndUnknownProfilesDoNotFallback() {
+    K8sPipelineClient profiled = newProfiledClient("true");
+    IngestionPipeline pipeline = createTestPipeline("sales-ingestion", "0 * * * *");
+    assertEquals(List.of("finance", "sales"), profiled.getIngestionRunnerProfiles());
+    assertEquals("test-sa", profiled.resolveIngestionServiceAccount(pipeline));
+    pipeline.setRunnerProfile("sales");
+    var job = profiled.buildCronOMJob(pipeline).getSpec().getOmJobSpec();
+    assertEquals("argo-sales-reader", job.getMainPodSpec().getServiceAccountName());
+    assertEquals("test-sa", job.getExitHandlerSpec().getServiceAccountName());
+    pipeline.setRunnerProfile("unknown");
+    assertThrows(IllegalArgumentException.class, () -> profiled.buildCronOMJob(pipeline));
+  }
+
+  private static K8sPipelineClient newProfiledClient(String useOperator) {
+    Parameters params = new Parameters();
+    params.setAdditionalProperty("namespace", NAMESPACE);
+    params.setAdditionalProperty("skipInit", "true");
+    params.setAdditionalProperty("serviceAccountName", "test-sa");
+    params.setAdditionalProperty("useOMJobOperator", useOperator);
+    params.setAdditionalProperty(
+        "runnerProfiles", Map.of("sales", "argo-sales-reader", "finance", "argo-finance-reader"));
+    return new K8sPipelineClient(
+        new PipelineServiceClientConfiguration()
+            .withEnabled(true)
+            .withMetadataApiEndpoint("http://localhost:8585/api")
+            .withParameters(params));
+  }
+
+  @Test
   void testBuildCronOMJobUsesConfigMap() {
     K8sPipelineClient clientWithOMJob = createClientWithUseOMJobOperator(true);
     IngestionPipeline pipeline = createTestPipeline("test-pipeline", "0 * * * *");

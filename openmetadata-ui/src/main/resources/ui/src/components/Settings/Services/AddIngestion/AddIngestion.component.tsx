@@ -11,8 +11,8 @@
  *  limitations under the License.
  */
 
-import { Typography } from '@openmetadata/ui-core-components';
-import { isEmpty, isUndefined, omit, trim } from 'lodash';
+import { Card, Select, Typography } from '@openmetadata/ui-core-components';
+import { get, isEmpty, isUndefined, omit, startCase, trim } from 'lodash';
 import {
   forwardRef,
   useCallback,
@@ -34,6 +34,7 @@ import {
   LogLevels,
   PipelineType,
 } from '../../../../generated/api/services/ingestionPipelines/createIngestionPipeline';
+import { PipelineServiceType } from '../../../../generated/entity/data/pipeline';
 import { IngestionPipeline } from '../../../../generated/entity/services/ingestionPipelines/ingestionPipeline';
 import { EntityReference } from '../../../../generated/entity/type';
 import { useApplicationStore } from '../../../../hooks/useApplicationStore';
@@ -43,6 +44,7 @@ import {
   IngestionWorkflowData,
   IngestionWorkflowFormHandle,
 } from '../../../../interface/service.interface';
+import { getIngestionRunnerProfiles } from '../../../../rest/ingestionPipelineAPI';
 import { getScheduleOptionsFromSchedules } from '../../../../utils/CronExpressionUtils';
 import { translateWithNestedKeys } from '../../../../utils/i18next/LocalUtil';
 import { getDefaultFilterPropertyValues } from '../../../../utils/IngestionConfigUtils';
@@ -66,6 +68,105 @@ import {
   WorkflowExtraConfig,
 } from './Steps/ScheduleInterval.types';
 import ScheduleIntervalStep from './Steps/ScheduleIntervalStep';
+
+const DEFAULT_RUNNER_PROFILE = '__default__';
+
+function RunnerProfileField({
+  pipelineType,
+  runnerProfile,
+  serviceData,
+  onChange,
+}: Readonly<{
+  pipelineType: AddIngestionProps['pipelineType'];
+  runnerProfile?: string;
+  serviceData: AddIngestionProps['serviceData'];
+  onChange: (profile: string | undefined) => void;
+}>) {
+  const { currentUser } = useApplicationStore();
+  const { t } = useTranslation();
+  const canChooseRunnerProfile =
+    Boolean(currentUser?.isAdmin) &&
+    pipelineType === PipelineType.Metadata &&
+    serviceData.serviceType === PipelineServiceType.ArgoWorkflows &&
+    get(serviceData, 'connection.config.authType.type') ===
+      'KubernetesServiceAccount';
+  const [runnerProfiles, setRunnerProfiles] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!canChooseRunnerProfile) {
+      return;
+    }
+
+    let active = true;
+    getIngestionRunnerProfiles()
+      .then((profiles) => {
+        if (active) {
+          setRunnerProfiles(profiles);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setRunnerProfiles([]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [canChooseRunnerProfile]);
+
+  if (!canChooseRunnerProfile || (!runnerProfiles.length && !runnerProfile)) {
+    return null;
+  }
+
+  return (
+    <Card className="tw:flex tw:flex-col tw:gap-3 tw:p-5">
+      <div className="tw:flex tw:flex-col tw:gap-1">
+        <Typography size="text-md" weight="semibold">
+          {t('label.runner-profile')}
+        </Typography>
+        <Typography className="tw:text-tertiary" size="text-sm">
+          {t('message.argo-runner-profile-description')}
+        </Typography>
+      </div>
+      <Select
+        aria-label={t('label.runner-profile')}
+        data-testid="runner-profile"
+        items={[
+          {
+            id: DEFAULT_RUNNER_PROFILE,
+            label: t('label.default-runner'),
+          },
+          ...runnerProfiles.map((id) => ({
+            id,
+            label: startCase(id),
+          })),
+          ...(runnerProfile && !runnerProfiles.includes(runnerProfile)
+            ? [
+                {
+                  id: runnerProfile,
+                  label: startCase(runnerProfile),
+                },
+              ]
+            : []),
+        ]}
+        selectedKey={runnerProfile ?? DEFAULT_RUNNER_PROFILE}
+        onSelectionChange={(key) =>
+          onChange(
+            key === DEFAULT_RUNNER_PROFILE || key === null
+              ? undefined
+              : String(key)
+          )
+        }>
+        {(item) => (
+          <Select.Item id={item.id} key={item.id} textValue={item.label}>
+            {item.label}
+          </Select.Item>
+        )}
+      </Select>
+    </Card>
+  );
+}
 
 const AddIngestion = forwardRef<AddIngestionHandle, AddIngestionProps>(
   function AddIngestion(
@@ -104,6 +205,7 @@ const AddIngestion = forwardRef<AddIngestionHandle, AddIngestionProps>(
     const { config: limitConfig } = useLimitStore();
 
     const isEditMode = !isEmpty(ingestionFQN);
+    const [runnerProfile, setRunnerProfile] = useState(data?.runnerProfile);
 
     const { canEditOwners } = useEntityPermissions(
       ResourceEntity.INGESTION_PIPELINE,
@@ -317,6 +419,7 @@ const AddIngestion = forwardRef<AddIngestionHandle, AddIngestionProps>(
         displayName: displayName,
         owners: effectiveOwners,
         pipelineType: pipelineType,
+        ...(runnerProfile ? { runnerProfile } : {}),
         service: {
           id: serviceData.id as string,
           type: serviceCategory.slice(0, -1),
@@ -354,6 +457,7 @@ const AddIngestion = forwardRef<AddIngestionHandle, AddIngestionProps>(
       if (data) {
         const updatedData: IngestionPipeline = {
           ...data,
+          runnerProfile,
           airflowConfig: {
             ...data.airflowConfig,
             scheduleInterval: extraData.cron,
@@ -467,6 +571,12 @@ const AddIngestion = forwardRef<AddIngestionHandle, AddIngestionProps>(
                   onChange={handleOwnersChange}
                 />
               </IngestionNameCard>
+              <RunnerProfileField
+                pipelineType={pipelineType}
+                runnerProfile={runnerProfile}
+                serviceData={serviceData}
+                onChange={setRunnerProfile}
+              />
               <IngestionWorkflowForm
                 hideFooter={hideFooter}
                 okText={t('label.next')}

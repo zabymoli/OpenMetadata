@@ -22,6 +22,12 @@
     "pipelineType": {
       "$ref": "../../../entity/services/ingestionPipelines/ingestionPipeline.json#/definitions/pipelineType"
     },
+    "runnerProfile": {
+      "description": "Optional approved Kubernetes runner profile for this ingestion job.",
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
     "sourceConfig": {
       "$ref": "../../../metadataIngestion/workflow.json#/definitions/sourceConfig"
     },

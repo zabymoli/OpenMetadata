@@ -43,6 +43,7 @@ public class K8sPipelineClientConfig {
   private static final String IMAGE_PULL_POLICY_KEY = "imagePullPolicy";
   private static final String IMAGE_PULL_SECRETS_KEY = "imagePullSecrets";
   private static final String SERVICE_ACCOUNT_KEY = "serviceAccountName";
+  private static final String RUNNER_PROFILES_KEY = "runnerProfiles";
   private static final String RESOURCES_KEY = "resources";
   private static final String TTL_SECONDS_KEY = "ttlSecondsAfterFinished";
   private static final String ACTIVE_DEADLINE_KEY = "activeDeadlineSeconds";
@@ -74,6 +75,7 @@ public class K8sPipelineClientConfig {
   private final String imagePullPolicy;
   private final List<V1LocalObjectReference> imagePullSecrets;
   private final String serviceAccountName;
+  private final Map<String, String> runnerProfiles;
   private final K8sResources.ResourcesConfiguration resources;
   private final int ttlSecondsAfterFinished;
   private final long activeDeadlineSeconds;
@@ -110,6 +112,7 @@ public class K8sPipelineClientConfig {
     this.imagePullSecrets =
         parseImagePullSecrets(getStringParam(params, IMAGE_PULL_SECRETS_KEY, ""));
     this.serviceAccountName = getStringParam(params, SERVICE_ACCOUNT_KEY, "openmetadata-ingestion");
+    this.runnerProfiles = parseRunnerProfiles(params.get(RUNNER_PROFILES_KEY));
 
     // Parse resources configuration
     LinkedHashMap<String, LinkedHashMap<String, String>> rawResources =
@@ -148,6 +151,41 @@ public class K8sPipelineClientConfig {
         "K8sPipelineClientConfig initialized - namespace: {}, image: {}",
         namespace,
         ingestionImage);
+  }
+
+  private static Map<String, String> parseRunnerProfiles(Object value) {
+    if (value == null || value instanceof String text && text.isBlank()) {
+      return Map.of();
+    }
+    Object decoded = value;
+    if (value instanceof String text) {
+      try {
+        decoded = JsonUtils.readValue(text, Map.class);
+      } catch (Exception e) {
+        throw invalidRunnerProfiles();
+      }
+    }
+    if (!(decoded instanceof Map<?, ?> profiles)) {
+      throw invalidRunnerProfiles();
+    }
+    Map<String, String> result = new LinkedHashMap<>();
+    for (var entry : profiles.entrySet()) {
+      if (!(entry.getKey() instanceof String name)
+          || !(entry.getValue() instanceof String account)
+          || name.length() > 63
+          || account.length() > 253
+          || !name.matches("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
+          || !account.matches("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$")) {
+        throw invalidRunnerProfiles();
+      }
+      result.put(name, account);
+    }
+    return Map.copyOf(result);
+  }
+
+  private static PipelineServiceClientException invalidRunnerProfiles() {
+    return new PipelineServiceClientException(
+        "Kubernetes runnerProfiles must map profile IDs to valid Service Account names.");
   }
 
   public void validateConfiguration() {

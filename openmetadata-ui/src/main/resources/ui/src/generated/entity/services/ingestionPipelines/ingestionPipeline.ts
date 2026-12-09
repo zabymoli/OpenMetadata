@@ -111,6 +111,10 @@ export interface IngestionPipeline {
      */
     raiseOnError?: boolean;
     /**
+     * Optional approved Kubernetes runner profile for this ingestion job.
+     */
+    runnerProfile?: string;
+    /**
      * Link to the service (such as database, messaging, storage services, etc. for which this
      * ingestion pipeline ingests the metadata from.
      */
