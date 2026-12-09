@@ -56,8 +56,9 @@ class ArgoChecks:
             caveat=None
             if found
             else Diagnosis(
-                title="No workflow definitions found",
-                remediation="Create a CronWorkflow or WorkflowTemplate in one of the configured namespaces.",
+                title="No namespaced workflow definitions found",
+                remediation="Recent direct submissions of a ClusterWorkflowTemplate can still be ingested. "
+                "To ingest a namespaced definition, create a CronWorkflow or WorkflowTemplate.",
             ),
         )
 

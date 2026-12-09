@@ -18,12 +18,20 @@ jest.mock(
 );
 
 import rill from '@openmetadata/ui-core-components/svg/icons-custom/service-icon-rill.svg';
+import argoWorkflows from '../assets/img/service-icon-argo-workflows.svg';
 import { getServiceIcon, getServiceLogoThemeClass } from './ServiceIconUtils';
 
 describe('ServiceIconUtils', () => {
   it('resolves the Clickzetta service icon case-insensitively', () => {
     expect(getServiceIcon('Clickzetta')).toBe('clickzetta-icon');
   });
+
+  it.each(['ArgoWorkflows', 'argo-workflows'])(
+    'resolves the Argo icon for %s',
+    (serviceType) => {
+      expect(getServiceIcon(serviceType)).toBe(argoWorkflows);
+    }
+  );
 
   it('should return the Rill service icon', () => {
     expect(getServiceIcon('Rill')).toBe(rill);

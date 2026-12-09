@@ -107,6 +107,7 @@ import tableau from '../assets/img/service-icon-tableau.webp';
 // Pipeline services
 import airbyte from '../assets/img/Airbyte.webp';
 import airflow from '../assets/img/service-icon-airflow.webp';
+import argoWorkflows from '../assets/img/service-icon-argo-workflows.svg';
 import dagster from '../assets/img/service-icon-dagster.webp';
 import dbt from '../assets/img/service-icon-dbt.webp';
 import fivetran from '../assets/img/service-icon-fivetran.webp';
@@ -235,7 +236,7 @@ const SERVICE_ICON_LOADERS: Record<string, string> = {
   flink: flink,
   openlineage: openlineage,
   prefect: prefect,
-  argoworkflows: pipelinedefault,
+  argoworkflows: argoWorkflows,
   domopipeline: domo,
   data360pipeline: data360,
   kafkaconnect: kafka,

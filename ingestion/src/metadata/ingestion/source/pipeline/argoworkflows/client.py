@@ -44,6 +44,21 @@ WORKFLOW_FIELDS = ",".join(
     )
 )
 
+STORED_SPEC_PREFIX = "status.storedWorkflowTemplateSpec"
+STORED_SPEC_FIELDS = ",".join(
+    (
+        "metadata.uid",
+        "spec.entrypoint",
+        f"{STORED_SPEC_PREFIX}.entrypoint",
+        f"{STORED_SPEC_PREFIX}.templates.name",
+        *(
+            f"{STORED_SPEC_PREFIX}.templates.dag.tasks.{key}"
+            for key in ("name", "template", "templateRef.template", "dependencies", "depends")
+        ),
+        *(f"{STORED_SPEC_PREFIX}.templates.steps.{key}" for key in ("name", "template", "templateRef.template")),
+    )
+)
+
 
 class ArgoResponseError(ValueError):
     """The endpoint did not return a valid Argo resource list."""
@@ -125,3 +140,14 @@ class ArgoClient:
         path = f"/workflows/{quote(namespace, safe='')}/{quote(workflow_name, safe='')}"
         payload = self._get_json(path, {"fields": "metadata.uid,status.nodes"})
         return (payload.get("status") or {}).get("nodes") or {}
+
+    def stored_template_spec(self, namespace: str, workflow_name: str, workflow_uid: str) -> dict[str, Any]:
+        """Read the spec Argo saved for this specific accessible run, not the cluster-wide definition."""
+        path = f"/workflows/{quote(namespace, safe='')}/{quote(workflow_name, safe='')}"
+        payload = self._get_json(path, {"fields": STORED_SPEC_FIELDS})
+        if (payload.get("metadata") or {}).get("uid") != workflow_uid:
+            return {}
+        spec = (payload.get("status") or {}).get("storedWorkflowTemplateSpec") or {}
+        if spec and (entrypoint := (payload.get("spec") or {}).get("entrypoint")):
+            return {**spec, "entrypoint": entrypoint}
+        return spec

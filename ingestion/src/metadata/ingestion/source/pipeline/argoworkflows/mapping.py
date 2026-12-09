@@ -99,9 +99,14 @@ class Definition:
         ]
 
 
-def group_runs(definitions: list[Definition], runs: list[dict[str, Any]], limit: int, cutoff: int) -> None:
-    """Attach live runs to the actual schedule or to a directly invoked namespaced template."""
+def group_runs(definitions: list[Definition], runs: list[dict[str, Any]], limit: int, cutoff: int) -> list[Definition]:
+    """Group live runs and discover shared templates from direct submissions.
+
+    A shared definition is cataloged per consuming namespace. We never list the
+    cluster's templates, so unselected namespaces and unused templates stay out.
+    """
     by_key = {(definition.namespace, definition.kind, definition.name): definition for definition in definitions}
+    discovered: list[Definition] = []
     seen: set[str] = set()
     for run in sorted(runs, key=lambda row: row["metadata"]["creationTimestamp"], reverse=True):
         meta = run["metadata"]
@@ -117,19 +122,26 @@ def group_runs(definitions: list[Definition], runs: list[dict[str, Any]], limit:
             ),
             None,
         )
+        namespace = meta["namespace"]
         if cron_owner:
-            definition = by_key.get((meta["namespace"], "CronWorkflow", cron_owner["name"]))
+            definition = by_key.get((namespace, "CronWorkflow", cron_owner["name"]))
             if definition and definition.resource["metadata"].get("uid") != cron_owner.get("uid"):
                 continue
         else:
             ref = (run.get("spec") or {}).get("workflowTemplateRef") or {}
-            definition = (
-                None
-                if ref.get("clusterScope")
-                else by_key.get((meta["namespace"], "WorkflowTemplate", ref.get("name")))
-            )
+            name = ref.get("name")
+            if not name:
+                continue
+            kind = "ClusterWorkflowTemplate" if ref.get("clusterScope") else "WorkflowTemplate"
+            key = (namespace, kind, name)
+            definition = by_key.get(key)
+            if definition is None and kind == "ClusterWorkflowTemplate":
+                definition = Definition(namespace, kind, {"metadata": {"name": name}}, {})
+                by_key[key] = definition
+                discovered.append(definition)
         if definition and len(definition.runs) < limit:
             definition.runs.append(run)
+    return discovered
 
 
 def definition_tasks(definition: Definition, templates: dict[str, Definition]) -> tuple[list[Task], str | None]:

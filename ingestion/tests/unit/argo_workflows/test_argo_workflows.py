@@ -70,11 +70,39 @@ def test_namespaces_and_kinds_do_not_collide():
 def test_cron_parent_precedes_template_even_when_cron_has_been_recreated():
     cron = _definition(uid="new-cron")
     template = _definition(kind="WorkflowTemplate")
-    group_runs(
-        [cron, template], [_run(template="daily"), _run(owner=None, template="daily", cluster_scope=True)], 10, 0
-    )
+    missing_parent = _run(template="daily", cluster_scope=True)
+    discovered = group_runs([cron, template], [missing_parent], 10, 0)
+    assert not discovered
     assert not cron.runs
     assert not template.runs
+
+    current_parent = _run(owner="new-cron", template="daily", cluster_scope=True)
+    assert group_runs([cron, template], [current_parent], 10, 0) == []
+    assert cron.runs == [current_parent]
+
+
+def test_direct_cluster_workflow_template_is_distinct_by_consuming_namespace_and_kind():
+    sales = _run(uid="sales-run", owner=None, template="daily", cluster_scope=True)
+    finance = _run("finance", uid="finance-run", owner=None, template="daily", cluster_scope=True)
+    namespaced = _definition(kind="WorkflowTemplate")
+    definitions = group_runs([namespaced], [sales, finance], 10, 0)
+    assert [definition.pipeline_name for definition in definitions] == [
+        "sales.ClusterWorkflowTemplate.daily",
+        "finance.ClusterWorkflowTemplate.daily",
+    ]
+    assert [definition.runs for definition in definitions] == [[sales], [finance]]
+    assert all(not definition.label_tags for definition in definitions)
+    assert not namespaced.runs
+
+
+def test_cluster_template_discovery_respects_lookback_limit_and_run_identity():
+    first = _run(uid="first", owner=None, template="shared", cluster_scope=True)
+    second = _run(uid="second", owner=None, template="shared", cluster_scope=True)
+    second["metadata"]["creationTimestamp"] = "2026-01-02T03:04:06Z"
+    assert not group_runs([], [first], 1, CREATED_MS + 1)
+    definitions = group_runs([], [first, second, second], 1, CREATED_MS)
+    assert len(definitions) == 1
+    assert definitions[0].runs == [second]
 
 
 def test_run_history_window_and_cap():
@@ -247,6 +275,41 @@ def test_workflow_list_does_not_limit_combined_result_silently(monkeypatch):
     assert list(client.workflows("finance", datetime.now(timezone.utc))) == []
     path = get.call_args.args[0]
     assert "createdAfter=" in path and "fields=" in path and "listOptions.limit" not in path
+    client.close()
+
+
+def test_stored_cluster_spec_uses_namespaced_run_not_global_endpoint(monkeypatch):
+    client = _client()
+    get = Mock(
+        return_value={
+            "metadata": {"uid": "stable-id"},
+            "spec": {"entrypoint": "override"},
+            "status": {
+                "storedWorkflowTemplateSpec": {
+                    "entrypoint": "default",
+                    "templates": [{"name": "override", "dag": {"tasks": [{"name": "publish"}]}}],
+                }
+            },
+        }
+    )
+    monkeypatch.setattr(client.api, "get", get)
+    spec = client.stored_template_spec("sales", "daily-run", "stable-id")
+    assert spec["entrypoint"] == "override"
+    shared = _definition(kind="ClusterWorkflowTemplate", spec=spec)
+    tasks, _ = definition_tasks(shared, {})
+    assert [task.name for task in tasks] == ["publish"]
+    path = get.call_args.args[0]
+    assert path.startswith("/workflows/sales/daily-run?")
+    assert ".templates.dag.tasks.name" in path
+    assert "arguments" not in path
+    assert client.stored_template_spec("sales", "daily-run", "older-workflow-id") == {}
+    client.close()
+
+
+def test_stored_cluster_spec_is_optional_for_newly_pending_runs(monkeypatch):
+    client = _client()
+    monkeypatch.setattr(client.api, "get", Mock(return_value={"metadata": {"uid": "pending-id"}}))
+    assert client.stored_template_spec("finance", "pending-run", "pending-id") == {}
     client.close()
 
 

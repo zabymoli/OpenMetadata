@@ -1,6 +1,6 @@
 # Argo Workflows
 
-Catalog existing Argo WorkflowTemplates and CronWorkflows as pipelines. The connector reads metadata; it never schedules, submits, or changes your workflows.
+Catalog Argo WorkflowTemplates, CronWorkflows, and directly submitted ClusterWorkflowTemplates as pipelines. The connector reads metadata; it never schedules, submits, or changes your workflows.
 
 $$section
 ### Argo Server URL $(id="hostPort")
@@ -30,7 +30,8 @@ $$
 ## What is ingested
 
 - Each namespaced CronWorkflow or WorkflowTemplate becomes a pipeline. Scheduled runs belong to their CronWorkflow; directly submitted template runs belong to their WorkflowTemplate.
+- A directly submitted ClusterWorkflowTemplate is discovered from recent runs in each configured namespace. The same shared template becomes a separate pipeline in each consuming namespace. Its task graph uses the spec stored on a run when available; the connector does not need cluster-wide template access.
 - Entry-point DAG tasks and step groups become pipeline tasks. Recent workflow and task outcomes appear in run history. The same run ID updates its existing history entry on each ingestion.
 - With **Include Tags** on, definition labels appear under the `ArgoLabels` classification. Argo's internal workflow labels, pod logs, parameters, and artifact contents are not cataloged.
 
-Argo version 4.1 was validated. This connector does not ingest standalone workflows, cluster-scoped templates, archived runs, or dataset lineage. Changing the namespace selection does not delete assets already cataloged, even if the generic **Mark Deleted Pipelines** setting is enabled.
+Argo version 4.1 was validated. This connector does not discover unused cluster-scoped templates or ingest standalone workflows, archived runs, or dataset lineage. Changing the namespace selection does not delete assets already cataloged, even if the generic **Mark Deleted Pipelines** setting is enabled.

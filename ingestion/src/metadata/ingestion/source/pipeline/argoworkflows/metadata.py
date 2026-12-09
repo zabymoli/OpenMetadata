@@ -15,6 +15,7 @@ from __future__ import annotations
 import traceback
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
+from urllib.parse import quote
 
 from requests import HTTPError
 
@@ -54,6 +55,12 @@ if TYPE_CHECKING:
 CLASSIFICATION = "ArgoLabels"
 
 
+def _http_status(exc: APIError | HTTPError) -> int | None:
+    if isinstance(exc, APIError):
+        return exc.status_code
+    return exc.response.status_code if exc.response is not None else None
+
+
 class ArgoWorkflowsSource(PipelineServiceSource):
     """Read definitions, labels and recent executions without altering the cluster."""
 
@@ -85,15 +92,33 @@ class ArgoWorkflowsSource(PipelineServiceSource):
                 for item in self.client.definitions(namespace, resource)
             ]
             self._templates[namespace] = {d.name: d for d in definitions if d.kind == "WorkflowTemplate"}
-            if definitions:
-                group_runs(
-                    definitions,
-                    list(self.client.workflows(namespace, since)),
-                    self.service_connection.numberOfStatus or 10,
-                    int(since.timestamp() * 1000),
-                )
-            result.extend(definitions)
+            shared_templates = group_runs(
+                definitions,
+                list(self.client.workflows(namespace, since)),
+                self.service_connection.numberOfStatus or 10,
+                int(since.timestamp() * 1000),
+            )
+            for definition in shared_templates:
+                definition.spec = self._shared_template_spec(definition)
+            result.extend(definitions + shared_templates)
         return result
+
+    def _shared_template_spec(self, definition: Definition):
+        # A run that has started is more likely to have Argo's stored spec
+        # than a newer submission still waiting for a controller.
+        run = next(
+            (run for run in definition.runs if (run.get("status") or {}).get("startedAt")),
+            definition.runs[0],
+        )
+        meta = run["metadata"]
+        try:
+            return self.client.stored_template_spec(definition.namespace, meta["name"], meta["uid"])
+        except (APIError, HTTPError) as exc:
+            if _http_status(exc) != 404:
+                raise
+            # Run retention can remove the source after the initial list.
+            # Its status from the list can still be imported without a graph.
+            return {}
 
     def get_pipeline_name(self, pipeline_details: Definition) -> str:
         return pipeline_details.pipeline_name
@@ -114,8 +139,18 @@ class ArgoWorkflowsSource(PipelineServiceSource):
     def yield_pipeline(self, pipeline_details: Definition) -> Iterable[Either[CreatePipelineRequest]]:
         definition = pipeline_details
         tasks, _ = definition_tasks(definition, self._templates[definition.namespace])
-        resource = "cron-workflows" if definition.kind == "CronWorkflow" else "workflow-templates"
-        description = f"Argo {definition.kind} in Kubernetes namespace `{definition.namespace}`."
+        resource = dict(DEFINITIONS).get(definition.kind, "cluster-workflow-templates")
+        name = quote(definition.name, safe="")
+        source_path = (
+            f"{resource}/{name}"
+            if definition.kind == "ClusterWorkflowTemplate"
+            else f"{resource}/{quote(definition.namespace, safe='')}/{name}"
+        )
+        description = (
+            f"Argo ClusterWorkflowTemplate directly submitted in Kubernetes namespace `{definition.namespace}`."
+            if definition.kind == "ClusterWorkflowTemplate"
+            else f"Argo {definition.kind} in Kubernetes namespace `{definition.namespace}`."
+        )
         if definition.schedules:
             summary = ", ".join(f"`{schedule}`" for schedule in definition.schedules)
             description += f"\n\nSchedules: {summary}."
@@ -123,9 +158,13 @@ class ArgoWorkflowsSource(PipelineServiceSource):
                 description += f" Time zone: `{timezone_name}`."
         request = CreatePipelineRequest(
             name=EntityName(definition.pipeline_name),
-            displayName=f"{definition.name} ({definition.namespace})",
+            displayName=(
+                f"{definition.name} ({definition.namespace}, shared template)"
+                if definition.kind == "ClusterWorkflowTemplate"
+                else f"{definition.name} ({definition.namespace})"
+            ),
             description=Markdown(description),
-            sourceUrl=SourceUrl(f"{self.client.base_url}/{resource}/{definition.namespace}/{definition.name}"),
+            sourceUrl=SourceUrl(f"{self.client.base_url}/{source_path}"),
             service=FullyQualifiedEntityName(self.context.get().pipeline_service),
             tasks=tasks,
             tags=self.get_tag_by_fqn(self.get_pipeline_fqn(definition)),
@@ -172,12 +211,7 @@ class ArgoWorkflowsSource(PipelineServiceSource):
         try:
             return self.client.workflow_nodes(namespace, workflow_name)
         except (APIError, HTTPError) as exc:
-            code = (
-                exc.status_code
-                if isinstance(exc, APIError)
-                else (exc.response.status_code if exc.response is not None else None)
-            )
-            if code != 404:
+            if _http_status(exc) != 404:
                 raise
             # History retention can remove a Workflow after the initial list.
             return {}
