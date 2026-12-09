@@ -12,6 +12,11 @@
  */
 export interface ArgoWorkflowsConnectionClass {
     /**
+     * Ingest workflow metadata across all Kubernetes namespaces. Requires cluster-wide read
+     * access.
+     */
+    allNamespaces?: boolean;
+    /**
      * Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.
      */
     authType: Authentication;
@@ -20,9 +25,9 @@ export interface ArgoWorkflowsConnectionClass {
      */
     hostPort: string;
     /**
-     * Kubernetes namespaces to ingest. Access is checked separately for every namespace.
+     * Kubernetes namespaces to ingest when All namespaces is off.
      */
-    namespaces: string[];
+    namespaces?: string[];
     /**
      * Maximum number of recent live workflow runs to ingest per pipeline.
      */

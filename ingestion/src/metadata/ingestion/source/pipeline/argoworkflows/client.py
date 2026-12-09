@@ -8,7 +8,7 @@
 #  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
-"""Read the configured namespaces through the Argo Server REST API."""
+"""Read namespaced or cluster-wide collections through the Argo Server REST API."""
 
 from __future__ import annotations
 
@@ -105,11 +105,14 @@ class ArgoResponseError(ValueError):
 
 
 class ArgoClient:
-    """One Argo Server connection and an explicit set of Kubernetes namespaces."""
+    """An Argo Server connection with an explicit namespace scope."""
 
     def __init__(self, config: ArgoWorkflowsConnection) -> None:
         self.config = config
-        self.namespaces = tuple(dict.fromkeys(namespace.root for namespace in config.namespaces))
+        self.namespaces = tuple(dict.fromkeys(namespace.root for namespace in config.namespaces or ()))
+        self.all_namespaces = config.allNamespaces is True
+        if not self.all_namespaces and not self.namespaces:
+            raise ValueError("Select at least one Argo namespace or explicitly enable All namespaces.")
         self.base_url = argo_base_url(config.hostPort)
         verify = get_verify_ssl_fn(config.verifySSL or VerifySSL.no_ssl)(config.sslConfig)
         if isinstance(config.authType, ArgoBearerTokenAuthentication):
@@ -146,6 +149,11 @@ class ArgoClient:
             source_name="argoworkflows",
         )
 
+    @property
+    def list_scopes(self) -> tuple[str | None, ...]:
+        """None denotes an explicitly requested cluster-wide list."""
+        return (None,) if self.all_namespaces else self.namespaces
+
     def close(self) -> None:
         self.api.close()
 
@@ -156,8 +164,11 @@ class ArgoClient:
             raise ArgoResponseError(f"Argo Server did not return a JSON object for {path}.")
         return payload
 
-    def _list(self, resource: str, namespace: str, query: dict[str, str]) -> Iterator[dict[str, Any]]:
-        path = f"/{resource}/{quote(namespace, safe='')}"
+    def _list(self, resource: str, namespace: str | None, query: dict[str, str]) -> Iterator[dict[str, Any]]:
+        if not namespace and not (namespace is None and self.all_namespaces):
+            raise ValueError("An Argo list without a namespace requires All namespaces.")
+        # The Argo REST gateway matches the trailing slash for an empty namespace.
+        path = f"/{resource}/{quote(namespace or '', safe='')}"
         seen: set[str] = set()
         while True:
             payload = self._get_json(path, query)
@@ -173,15 +184,15 @@ class ArgoClient:
             seen.add(cursor)
             query = {**query, "listOptions.continue": cursor}
 
-    def definitions(self, namespace: str, resource: str) -> Iterator[dict[str, Any]]:
+    def definitions(self, namespace: str | None, resource: str) -> Iterator[dict[str, Any]]:
         return self._list(resource, namespace, {"listOptions.limit": "100"})
 
-    def workflows(self, namespace: str, since: datetime) -> Iterator[dict[str, Any]]:
+    def workflows(self, namespace: str | None, since: datetime) -> Iterator[dict[str, Any]]:
         # Argo Server's workflow endpoint applies limit to a combined result and can
         # omit a continuation token. Bound by lookback, then cap per pipeline locally.
         return self._list("workflows", namespace, {"createdAfter": since.isoformat(), "fields": WORKFLOW_FIELDS})
 
-    def probe(self, namespace: str, resource: str) -> dict[str, Any] | None:
+    def probe(self, namespace: str | None, resource: str) -> dict[str, Any] | None:
         return next(self._list(resource, namespace, {"listOptions.limit": "1"}), None)
 
     def workflow_nodes(self, namespace: str, workflow_name: str) -> dict[str, dict[str, Any]]:

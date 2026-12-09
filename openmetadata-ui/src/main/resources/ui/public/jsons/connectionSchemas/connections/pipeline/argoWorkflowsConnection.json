@@ -28,11 +28,16 @@
       "type": "string",
       "pattern": "^https?://[^/]+"
     },
+    "allNamespaces": {
+      "title": "All namespaces",
+      "description": "Ingest workflow metadata across all Kubernetes namespaces. Requires cluster-wide read access.",
+      "type": "boolean",
+      "default": false
+    },
     "namespaces": {
       "title": "Namespaces",
-      "description": "Kubernetes namespaces to ingest. Access is checked separately for every namespace.",
+      "description": "Kubernetes namespaces to ingest when All namespaces is off.",
       "type": "array",
-      "minItems": 1,
       "items": {
         "type": "string",
         "maxLength": 63,
@@ -217,7 +222,30 @@
   "additionalProperties": false,
   "required": [
     "hostPort",
-    "namespaces",
     "authType"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "allNamespaces": {
+            "const": true
+          }
+        },
+        "required": [
+          "allNamespaces"
+        ]
+      },
+      "else": {
+        "required": [
+          "namespaces"
+        ],
+        "properties": {
+          "namespaces": {
+            "minItems": 1
+          }
+        }
+      }
+    }
   ]
 }

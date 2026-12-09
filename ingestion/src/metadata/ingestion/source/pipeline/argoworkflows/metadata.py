@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import traceback
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 from urllib.parse import quote
@@ -32,7 +33,7 @@ from metadata.ingestion.api.models import Either
 from metadata.ingestion.api.steps import InvalidSourceException
 from metadata.ingestion.models.pipeline_status import OMetaPipelineStatus
 from metadata.ingestion.ometa.client import APIError
-from metadata.ingestion.source.pipeline.argoworkflows.client import DEFINITIONS, ArgoClient
+from metadata.ingestion.source.pipeline.argoworkflows.client import DEFINITIONS, ArgoClient, ArgoResponseError
 from metadata.ingestion.source.pipeline.argoworkflows.mapping import (
     Definition,
     definition_tasks,
@@ -47,6 +48,7 @@ from metadata.ingestion.source.pipeline.pipeline_service import PipelineServiceS
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from typing import Any
 
     from metadata.generated.schema.api.lineage.addLineage import AddLineageRequest
     from metadata.ingestion.models.ometa_classification import OMetaTagAndClassification
@@ -78,30 +80,46 @@ class ArgoWorkflowsSource(PipelineServiceSource):
         result = []
         self._templates: dict[str, dict[str, Definition]] = {}
         since = datetime.now(timezone.utc) - timedelta(days=self.source_config.statusLookbackDays or 1)
-        for namespace in self.client.namespaces:
-            definitions = [
-                Definition(
-                    namespace,
-                    kind,
-                    item,
-                    (item.get("spec") or {}).get("workflowSpec") or {}
-                    if kind == "CronWorkflow"
-                    else item.get("spec") or {},
+        lookback_start = int(since.timestamp() * 1000)
+        for scope in self.client.list_scopes:
+            definitions_by_namespace: dict[str, list[Definition]] = defaultdict(list)
+            runs_by_namespace: dict[str, list[dict[str, Any]]] = defaultdict(list)
+            for kind, resource in DEFINITIONS:
+                for item in self.client.definitions(scope, resource):
+                    namespace = self._result_namespace(scope, item)
+                    spec = item.get("spec") or {}
+                    definitions_by_namespace[namespace].append(
+                        Definition(
+                            namespace,
+                            kind,
+                            item,
+                            (spec.get("workflowSpec") or {}) if kind == "CronWorkflow" else spec,
+                        )
+                    )
+            for run in self.client.workflows(scope, since):
+                runs_by_namespace[self._result_namespace(scope, run)].append(run)
+            for namespace in sorted(definitions_by_namespace.keys() | runs_by_namespace.keys()):
+                definitions = definitions_by_namespace[namespace]
+                self._templates[namespace] = {d.name: d for d in definitions if d.kind == "WorkflowTemplate"}
+                shared_templates = group_runs(
+                    definitions,
+                    runs_by_namespace[namespace],
+                    self.service_connection.numberOfStatus or 10,
+                    lookback_start,
                 )
-                for kind, resource in DEFINITIONS
-                for item in self.client.definitions(namespace, resource)
-            ]
-            self._templates[namespace] = {d.name: d for d in definitions if d.kind == "WorkflowTemplate"}
-            shared_templates = group_runs(
-                definitions,
-                list(self.client.workflows(namespace, since)),
-                self.service_connection.numberOfStatus or 10,
-                int(since.timestamp() * 1000),
-            )
-            for definition in shared_templates:
-                definition.spec = self._shared_template_spec(definition)
-            result.extend(definitions + shared_templates)
+                for definition in shared_templates:
+                    definition.spec = self._shared_template_spec(definition)
+                result.extend(definitions + shared_templates)
         return result
+
+    @staticmethod
+    def _result_namespace(scope: str | None, item: dict[str, Any]) -> str:
+        if scope is not None:
+            return scope
+        namespace = (item.get("metadata") or {}).get("namespace")
+        if not isinstance(namespace, str) or not namespace:
+            raise ArgoResponseError("An Argo result from All namespaces is missing metadata.namespace.")
+        return namespace
 
     def _shared_template_spec(self, definition: Definition):
         # A run that has started is more likely to have Argo's stored spec

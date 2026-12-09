@@ -9,7 +9,7 @@ $$
 
 $$section
 ### Namespaces $(id="namespaces")
-Enter one or more Kubernetes namespaces. The namespace and resource kind are part of the pipeline's identity, so identical workflow names in separate namespaces stay separate.
+By default, enter one or more Kubernetes namespaces. Turn on **All namespaces** to catalog workflow metadata across the cluster without listing each namespace. Both modes keep pipelines separate by namespace and resource kind, so identical names do not collide.
 $$
 
 $$section
@@ -18,7 +18,7 @@ $$section
 
 **Kubernetes Service Account:** Run ingestion in Kubernetes with a mounted service account token. The runner reads the token from its standard mount. Configure the runner's `OM_ARGO_WORKFLOWS_TRUSTED_URL` to match the HTTPS Argo Server base URL. Enable `client` authentication mode on Argo Server for this method. Certificate verification is required; configure a custom CA if the runner does not trust Argo Server's certificate. This uses Kubernetes identity, not a cloud provider identity.
 
-For either method, grant the identity get and list access to `workflows`, `workflowtemplates`, and `cronworkflows` in each configured namespace.
+For either method, grant the identity get and list access to `workflows`, `workflowtemplates`, and `cronworkflows` in the selected namespaces. **All namespaces** requires these permissions across the cluster. Per-namespace permissions alone are not enough. For API setup, set `allNamespaces: true` explicitly. The names in `namespaces` are ignored in that mode.
 $$
 
 $$section

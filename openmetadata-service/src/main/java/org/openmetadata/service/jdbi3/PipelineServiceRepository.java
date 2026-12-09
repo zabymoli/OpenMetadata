@@ -16,8 +16,10 @@ package org.openmetadata.service.jdbi3;
 import lombok.extern.slf4j.Slf4j;
 import org.openmetadata.schema.entity.services.PipelineService;
 import org.openmetadata.schema.entity.services.ServiceType;
+import org.openmetadata.schema.services.connections.pipeline.ArgoWorkflowsConnection;
 import org.openmetadata.schema.type.PipelineConnection;
 import org.openmetadata.service.Entity;
+import org.openmetadata.service.exception.InvalidServiceConnectionException;
 import org.openmetadata.service.resources.services.pipeline.PipelineServiceResource;
 
 @Slf4j
@@ -33,5 +35,22 @@ public class PipelineServiceRepository
         "",
         ServiceType.PIPELINE);
     supportsSearch = true;
+  }
+
+  @Override
+  public void prepare(PipelineService service, boolean update) {
+    super.prepare(service, update);
+    if (service.getConnection() != null
+        && service.getConnection().getConfig() instanceof ArgoWorkflowsConnection argo) {
+      validateArgoNamespaceSelection(argo);
+    }
+  }
+
+  static void validateArgoNamespaceSelection(ArgoWorkflowsConnection argo) {
+    if (!Boolean.TRUE.equals(argo.getAllNamespaces())
+        && (argo.getNamespaces() == null || argo.getNamespaces().isEmpty())) {
+      throw InvalidServiceConnectionException.byMessage(
+          "ArgoWorkflows", "Select at least one Argo namespace or explicitly enable All namespaces.");
+    }
   }
 }

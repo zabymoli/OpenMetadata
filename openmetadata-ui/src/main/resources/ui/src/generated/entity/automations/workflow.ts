@@ -2968,7 +2968,12 @@ export interface AirflowConnectionObject {
      */
     namespaceToServiceMapping?: { [key: string]: string };
     /**
-     * Kubernetes namespaces to ingest. Access is checked separately for every namespace.
+     * Ingest workflow metadata across all Kubernetes namespaces. Requires cluster-wide read
+     * access.
+     */
+    allNamespaces?: boolean;
+    /**
+     * Kubernetes namespaces to ingest when All namespaces is off.
      */
     namespaces?: string[];
     /**

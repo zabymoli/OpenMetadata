@@ -253,6 +253,8 @@ export const CONNECTION_AUTH_TYPE_PROPERTY = 'authType';
 // Optional identity fields that belong in the Connection section (next to
 // host/database) even when the schema doesn't mark them required.
 export const OPTIONAL_CONNECTION_PROPERTIES = new Set([
+  'allNamespaces',
+  'namespaces',
   'billingProjectId',
   'hostPort',
   'username',

@@ -40,6 +40,7 @@ import {
   RUNNER,
 } from '../../../../constants/constants';
 import { useAirflowStatus } from '../../../../context/AirflowStatusProvider/AirflowStatusProvider';
+import { PipelineServiceType } from '../../../../generated/entity/data/pipeline';
 import { useApplicationStore } from '../../../../hooks/useApplicationStore';
 import {
   ConfigData,
@@ -308,14 +309,25 @@ const ConnectionConfigForm = forwardRef<
         return 0;
       }
 
-      return getMissingRequiredFieldsCount(
-        schemaWithoutDefaultFilterPatternFields,
-        currentFormData
-      );
+      const needsArgoNamespaces =
+        serviceType === PipelineServiceType.ArgoWorkflows &&
+        (currentFormData as Record<string, unknown>)?.allNamespaces !== true;
+      const activeSchema = needsArgoNamespaces
+        ? {
+            ...schemaWithoutDefaultFilterPatternFields,
+            required: [
+              ...(schemaWithoutDefaultFilterPatternFields.required ?? []),
+              'namespaces',
+            ],
+          }
+        : schemaWithoutDefaultFilterPatternFields;
+
+      return getMissingRequiredFieldsCount(activeSchema, currentFormData);
     }, [
       connSch.schema,
       currentFormData,
       schemaWithoutDefaultFilterPatternFields,
+      serviceType,
     ]);
 
     const isSubmitDisabled = useMemo(() => {

@@ -254,6 +254,73 @@ describe('ConnectionConfigForm schema rendering', () => {
     );
   });
 
+  it('shows selected namespaces by default and hides them only on explicit opt-in', async () => {
+    const { container, onChange } = await renderConnectionSchema(
+      'ArgoWorkflows',
+      ServiceCategory.PIPELINE_SERVICES
+    );
+    const toggle = getRequiredElement(container, '[id="root/allNamespaces"]');
+
+    expect(toggle).not.toBeChecked();
+    expect(
+      container.querySelector('[id="root/namespaces"]')
+    ).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        formData: expect.objectContaining({ allNamespaces: true }),
+      }),
+      expect.anything()
+    );
+    expect(
+      container.querySelector('[id="root/namespaces"]')
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(
+      container.querySelector('[id="root/namespaces"]')
+    ).toBeInTheDocument();
+  });
+
+  it('requires a namespace in the Argo form unless all namespaces is enabled', async () => {
+    const { schema } = await loadConnectionSchema(
+      ServiceCategory.PIPELINE_SERVICES,
+      'ArgoWorkflows'
+    );
+    const config = {
+      hostPort: 'https://argo.example.test',
+      authType: { type: 'KubernetesServiceAccount' },
+    };
+
+    expect(
+      validator.isValid(schema as RJSFSchema, config, schema as RJSFSchema)
+    ).toBe(false);
+    expect(
+      validator.isValid(
+        schema as RJSFSchema,
+        { ...config, namespaces: [] },
+        schema as RJSFSchema
+      )
+    ).toBe(false);
+    expect(
+      validator.isValid(
+        schema as RJSFSchema,
+        { ...config, namespaces: ['sales'] },
+        schema as RJSFSchema
+      )
+    ).toBe(true);
+    expect(
+      validator.isValid(
+        schema as RJSFSchema,
+        { ...config, allNamespaces: true },
+        schema as RJSFSchema
+      )
+    ).toBe(true);
+  });
+
   it('renders Snowflake password and key-pair credentials as one selectable auth method', async () => {
     const { container } = await renderConnectionSchema('Snowflake');
 

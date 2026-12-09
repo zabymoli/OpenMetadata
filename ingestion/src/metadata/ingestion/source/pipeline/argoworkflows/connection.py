@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 
 class ArgoChecks:
-    """Verify all namespaces, including readable but empty ones."""
+    """Verify the chosen scope, including readable but empty collections."""
 
     def __init__(self, argo: Borrowed[ArgoClient]) -> None:
         self._argo = argo
@@ -37,22 +37,28 @@ class ArgoChecks:
     @check(PipelineStep.CheckAccess)
     def check_access(self) -> Evidence:
         client = self._argo.client
-        for namespace in client.namespaces:
-            call_endpoint(lambda ns=namespace: client.probe(ns, "workflows"), f"list workflows in {namespace}")
-        return Evidence(summary=f"Read access verified in {len(client.namespaces)} namespace(s)")
+        for namespace in client.list_scopes:
+            call_endpoint(
+                lambda ns=namespace: client.probe(ns, "workflows"),
+                f"list workflows {self._scope_label(namespace)}",
+            )
+        scope = "across all namespaces" if client.all_namespaces else f"in {len(client.list_scopes)} namespace(s)"
+        return Evidence(summary=f"Read access verified {scope}")
 
     @check(PipelineStep.GetPipelines)
     def get_pipelines(self) -> Evidence:
         client = self._argo.client
         found = False
-        for namespace in client.namespaces:
+        for namespace in client.list_scopes:
             for _, resource in DEFINITIONS:
                 item = call_endpoint(
-                    lambda ns=namespace, res=resource: client.probe(ns, res), f"list {resource} in {namespace}"
+                    lambda ns=namespace, res=resource: client.probe(ns, res),
+                    f"list {resource} {self._scope_label(namespace)}",
                 )
                 found = found or item is not None
+        scope = "across all namespaces" if client.all_namespaces else f"in {len(client.list_scopes)} namespace(s)"
         return Evidence(
-            summary=f"Definitions readable in {len(client.namespaces)} namespace(s)",
+            summary=f"Definitions readable {scope}",
             caveat=None
             if found
             else Diagnosis(
@@ -61,6 +67,10 @@ class ArgoChecks:
                 "To ingest a namespaced definition, create a CronWorkflow or WorkflowTemplate.",
             ),
         )
+
+    @staticmethod
+    def _scope_label(namespace: str | None) -> str:
+        return "across all namespaces (requires cluster-wide read access)" if namespace is None else f"in {namespace}"
 
 
 class ArgoWorkflowsConnection(BaseConnection[ArgoWorkflowsConfig, ArgoClient]):

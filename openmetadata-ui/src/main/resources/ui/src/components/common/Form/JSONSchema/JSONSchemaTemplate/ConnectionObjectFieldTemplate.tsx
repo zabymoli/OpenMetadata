@@ -893,11 +893,20 @@ const ConnectionObjectFieldTemplate: FunctionComponent<
   } else if (isEmpty(schema.properties)) {
     rendered = <ObjectFieldTemplate {...props} />;
   } else {
+    const rootFormData = formData as Record<string, unknown>;
+    const isArgoWorkflows =
+      (rootFormData?.[SERVICE_TYPE_PROPERTY] ??
+        (schema.properties?.[SERVICE_TYPE_PROPERTY] as SchemaProperty)
+          ?.default) === PipelineServiceType.ArgoWorkflows;
+    const visibleProperties =
+      isArgoWorkflows && rootFormData?.allNamespaces === true
+        ? properties.filter((property) => property.name !== 'namespaces')
+        : properties;
     const {
       properties: sectionProperties,
       additionalField: AdditionalField,
       additionalFieldContent,
-    } = serviceUtilClassBase.getProperties(properties);
+    } = serviceUtilClassBase.getProperties(visibleProperties);
 
     const {
       schemaProperties,
@@ -912,8 +921,6 @@ const ConnectionObjectFieldTemplate: FunctionComponent<
       authRequiredKeys,
     } = getPropertySections(schema, sectionProperties);
 
-    const rootFormData = formData as Record<string, unknown>;
-
     const { connectionMissingCount, authMissingCount } = getMissingCounts(
       explicitConnectionProperties,
       authProperties,
@@ -924,9 +931,7 @@ const ConnectionObjectFieldTemplate: FunctionComponent<
 
     const rawSections = buildRawSections(
       t,
-      (rootFormData?.[SERVICE_TYPE_PROPERTY] ??
-        schemaProperties[SERVICE_TYPE_PROPERTY]?.default) ===
-        PipelineServiceType.ArgoWorkflows,
+      isArgoWorkflows,
       connectionProperties,
       authProperties,
       scopeProperties,

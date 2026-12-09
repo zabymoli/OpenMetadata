@@ -15,8 +15,9 @@ from datetime import datetime, timezone
 from unittest.mock import Mock, call
 
 import pytest
-from requests import Response
+from requests import HTTPError, Response
 
+from metadata.core.connections.test_connection.check import CheckError
 from metadata.generated.schema.entity.data.pipeline import PipelineStatus, StatusType
 from metadata.generated.schema.entity.services.connections.pipeline.argoWorkflowsConnection import (
     ArgoWorkflowsConnection,
@@ -33,6 +34,7 @@ from metadata.ingestion.source.pipeline.argoworkflows.mapping import (
     run_keys,
     run_tasks,
 )
+from metadata.ingestion.source.pipeline.argoworkflows.metadata import ArgoWorkflowsSource
 
 CREATED = "2026-01-02T03:04:05Z"
 CREATED_MS = 1767323045000
@@ -387,7 +389,7 @@ def test_invalid_response_cannot_be_mistaken_for_empty_namespace(monkeypatch):
 
 
 def test_connection_checks_each_namespace_even_when_first_has_definitions():
-    client = Mock(namespaces=("sales", "finance"))
+    client = Mock(list_scopes=("sales", "finance"), all_namespaces=False)
     client.probe.side_effect = lambda ns, _: {"metadata": {"name": "visible"}} if ns == "sales" else None
     provider = ArgoChecks(Mock(client=client))
     access = provider.check_access()
@@ -407,3 +409,96 @@ def test_connection_checks_each_namespace_even_when_first_has_definitions():
 def test_namespace_cannot_supply_a_path_segment():
     with pytest.raises(ValueError, match="namespaces"):
         _client(namespaces=["sales/../finance"])
+
+
+@pytest.mark.parametrize("namespaces", [None, []])
+def test_selected_mode_cannot_accidentally_list_everything(namespaces):
+    with pytest.raises(ValueError, match="Select at least one Argo namespace"):
+        _client(namespaces=namespaces)
+
+
+def test_all_namespaces_uses_cluster_paths_and_keeps_cursor(monkeypatch):
+    client = _client(allNamespaces=True, namespaces=[])
+    get = Mock(
+        side_effect=[
+            {"items": [{"metadata": {"namespace": "sales"}}], "metadata": {"continue": "page2"}},
+            {"items": [{"metadata": {"namespace": "finance"}}], "metadata": {}},
+        ]
+    )
+    monkeypatch.setattr(client.api, "get", get)
+    assert client.list_scopes == (None,)
+    assert [r["metadata"]["namespace"] for r in client.definitions(None, "cron-workflows")] == ["sales", "finance"]
+    assert get.call_args_list == [
+        call("/cron-workflows/?listOptions.limit=100", retry_safe_get=True),
+        call("/cron-workflows/?listOptions.limit=100&listOptions.continue=page2", retry_safe_get=True),
+    ]
+    client.close()
+
+
+def test_selected_mode_cannot_call_a_cluster_path():
+    client = _client()
+    assert client.list_scopes == ("sales", "finance")
+    with pytest.raises(ValueError, match="requires All namespaces"):
+        client.probe(None, "workflows")
+    client.close()
+
+
+def test_all_namespaces_does_not_fall_back_on_forbidden():
+    client = Mock(list_scopes=(None,), all_namespaces=True)
+    response = Response()
+    response.status_code = 403
+    client.probe.side_effect = HTTPError(response=response)
+    with pytest.raises(CheckError):
+        ArgoChecks(Mock(client=client)).check_access()
+    client.probe.assert_called_once_with(None, "workflows")
+
+
+def test_all_namespaces_checks_every_resource_kind_even_when_empty():
+    client = Mock(list_scopes=(None,), all_namespaces=True)
+    client.probe.return_value = None
+    provider = ArgoChecks(Mock(client=client))
+    assert "all namespaces" in provider.check_access().summary
+    assert provider.get_pipelines().caveat
+    assert client.probe.call_args_list == [
+        call(None, "workflows"),
+        call(None, "cron-workflows"),
+        call(None, "workflow-templates"),
+    ]
+
+
+def test_all_namespaces_groups_same_named_definitions_and_runs_by_actual_namespace():
+    cron_sales = _definition(uid="cron-sales").resource
+    cron_finance = _definition(uid="cron-finance").resource
+    cron_sales["metadata"]["namespace"] = "sales"
+    cron_finance["metadata"]["namespace"] = "finance"
+    run_sales = _run("sales", uid="sales-run", owner="cron-sales")
+    run_finance = _run("finance", uid="finance-run", owner="cron-finance")
+    direct_shared = _run("other", uid="other-run", owner=None, template="shared", cluster_scope=True)
+    for run in (run_sales, run_finance, direct_shared):
+        run["metadata"]["creationTimestamp"] = datetime.now(timezone.utc).isoformat()
+    client = Mock(list_scopes=(None,))
+    client.definitions.side_effect = [[cron_sales, cron_finance], []]
+    client.workflows.return_value = [run_finance, run_sales, direct_shared]
+    source = Mock(
+        client=client,
+        source_config=Mock(statusLookbackDays=1),
+        service_connection=Mock(numberOfStatus=10),
+        _result_namespace=ArgoWorkflowsSource._result_namespace,
+        _shared_template_spec=Mock(return_value={}),
+    )
+
+    entries = ArgoWorkflowsSource.get_pipelines_list(source)
+
+    assert [(entry.namespace, entry.kind, entry.name, entry.runs) for entry in entries] == [
+        ("finance", "CronWorkflow", "daily", [run_finance]),
+        ("other", "ClusterWorkflowTemplate", "shared", [direct_shared]),
+        ("sales", "CronWorkflow", "daily", [run_sales]),
+    ]
+    assert len({entry.pipeline_name for entry in entries}) == 3
+    assert client.definitions.call_args_list == [call(None, "cron-workflows"), call(None, "workflow-templates")]
+    assert client.workflows.call_args.args[0] is None
+
+
+def test_all_namespaces_rejects_a_result_without_namespace():
+    with pytest.raises(ArgoResponseError, match=r"missing metadata\.namespace"):
+        ArgoWorkflowsSource._result_namespace(None, {"metadata": {"name": "unscoped"}})
