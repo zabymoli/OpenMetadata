@@ -28,13 +28,13 @@ import {
   Trash01,
   Upload01,
 } from '@openmetadata/ui-core-components/icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { toString } from 'lodash';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../constants/constants';
-import { FEED_COUNT_INITIAL_DATA } from '../../../constants/entity.constants';
 import { EntityField } from '../../../constants/Feeds.constants';
 import { LEARNING_PAGE_IDS } from '../../../constants/Learning.constants';
 import { AssetsOfEntity } from '../../../enums/Assets.enum';
@@ -50,8 +50,10 @@ import { PageType } from '../../../generated/system/ui/page';
 import { ContractExecutionStatus } from '../../../generated/type/contractExecutionStatus';
 import { Style } from '../../../generated/type/tagLabel';
 import { useEntityDataContract } from '../../../hooks/governance/dataContract/useEntityDataContract';
+import { useActiveAnnouncements } from '../../../hooks/useActiveAnnouncements';
 import { useApplicationStore } from '../../../hooks/useApplicationStore';
 import { useCustomPages } from '../../../hooks/useCustomPages';
+import { useEntityFeedCounts } from '../../../hooks/useEntityFeedCounts';
 import { useEntityPermissions } from '../../../hooks/useEntityPermissions/useEntityPermissions';
 import { useEntityRules } from '../../../hooks/useEntityRules';
 import { useFqn } from '../../../hooks/useFqn';
@@ -60,15 +62,11 @@ import {
   QueryVote,
   VotingDataProps,
 } from '../../../interface/entity/vote.interface';
-import { FeedCounts } from '../../../interface/feed.interface';
-import {
-  AnnouncementEntity,
-  getActiveAnnouncements,
-} from '../../../rest/announcementsAPI';
 import {
   exportDataProductToODPSYaml,
   getDataProductPortsView,
 } from '../../../rest/dataProductAPI';
+import { membershipRequestsQueryKey } from '../../../rest/queries/dataProductQuery';
 import { searchQuery } from '../../../rest/searchAPI';
 import {
   checkIfExpandViewSupported,
@@ -79,16 +77,10 @@ import {
 import dataProductClassBase from '../../../utils/DataProduct/DataProductClassBase';
 import { getQueryFilterToIncludeDomain } from '../../../utils/DomainFilterUtils';
 import { getEntityName } from '../../../utils/EntityNameUtils';
-import { getEntityFeedLink } from '../../../utils/EntityPureUtils';
 import entityUtilClassBase from '../../../utils/EntityUtilClassBase';
 import { getEntityVersionByField } from '../../../utils/EntityVersionUtilsPure';
 import { getEntityVoteStatus } from '../../../utils/EntityVoteUtils';
 import { downloadFile } from '../../../utils/Export/ExportUtils';
-import {
-  fetchEntityActivityCountInto,
-  fetchEntityTaskCountsInto,
-  getFeedCounts,
-} from '../../../utils/FeedUtilsPure';
 import { getEntityAvatarProps } from '../../../utils/IconUtils';
 import {
   getDataProductDetailsPath,
@@ -518,46 +510,25 @@ const DataProductsDetailsPage = ({
   const [previewAsset, setPreviewAsset] =
     useState<EntityDetailsObjectInterface>();
   const [assetCount, setAssetCount] = useState<number>(0);
-  const [feedCount, setFeedCount] = useState<FeedCounts>(
-    FEED_COUNT_INITIAL_DATA
+  const { feedCount, getEntityFeedCount } = useEntityFeedCounts(
+    EntityType.DATA_PRODUCT,
+    dataProduct.fullyQualifiedName
   );
   const [isAnnouncementDrawerOpen, setIsAnnouncementDrawerOpen] =
     useState<boolean>(false);
-  const [activeAnnouncements, setActiveAnnouncements] = useState<
-    AnnouncementEntity[]
-  >([]);
+  const {
+    announcements: activeAnnouncements,
+    refetch: refetchActiveAnnouncements,
+  } = useActiveAnnouncements(
+    EntityType.DATA_PRODUCT,
+    dataProduct.fullyQualifiedName
+  );
   const { data: dataContract } = useEntityDataContract(
     dataProduct.id,
     EntityType.DATA_PRODUCT
   );
   const [inputPortsCount, setInputPortsCount] = useState(0);
   const [outputPortsCount, setOutputPortsCount] = useState(0);
-  const handleFeedCount = useCallback((data: FeedCounts) => {
-    setFeedCount(data);
-  }, []);
-
-  const getEntityFeedCount = () => {
-    getFeedCounts(
-      EntityType.DATA_PRODUCT,
-      dataProduct.fullyQualifiedName ?? '',
-      handleFeedCount
-    );
-  };
-
-  const fetchTaskCounts = useCallback(() => {
-    const fqn = dataProduct.fullyQualifiedName ?? '';
-    if (fqn) {
-      fetchEntityTaskCountsInto(fqn, setFeedCount);
-    }
-  }, [dataProduct.fullyQualifiedName]);
-
-  const fetchActivityCount = useCallback(() => {
-    const fqn = dataProduct.fullyQualifiedName ?? '';
-    if (fqn) {
-      fetchEntityActivityCountInto(EntityType.DATA_PRODUCT, fqn, setFeedCount);
-    }
-  }, [dataProduct.fullyQualifiedName]);
-
   const openAssetDrawer = useCallback(() => {
     setIsAssetDrawerOpen(true);
   }, []);
@@ -566,27 +537,13 @@ const DataProductsDetailsPage = ({
     setIsAssetDrawerOpen(false);
   }, []);
 
-  const fetchActiveAnnouncement = async () => {
-    try {
-      const announcements = await getActiveAnnouncements(
-        getEntityFeedLink(
-          EntityType.DATA_PRODUCT,
-          dataProduct.fullyQualifiedName ?? ''
-        )
-      );
-      setActiveAnnouncements(announcements.data ?? []);
-    } catch (error) {
-      showErrorToast(error as AxiosError);
-    }
-  };
-
   const handleOpenAnnouncementDrawer = () => {
     setIsAnnouncementDrawerOpen(true);
   };
 
   const handleCloseAnnouncementDrawer = () => {
     setIsAnnouncementDrawerOpen(false);
-    fetchActiveAnnouncement();
+    void refetchActiveAnnouncements();
   };
 
   const breadcrumbItems = useMemo(() => {
@@ -754,7 +711,14 @@ const DataProductsDetailsPage = ({
     setIsOdpsImportOpen,
   });
 
+  const queryClient = useQueryClient();
+  const refreshMembershipRequests = () =>
+    void queryClient.invalidateQueries({
+      queryKey: membershipRequestsQueryKey(dataProduct.id),
+    });
+
   const handleAssetSave = () => {
+    refreshMembershipRequests();
     fetchDataProductAssets();
     assetTabRef.current?.refreshAssets();
     fetchPortCounts();
@@ -911,9 +875,6 @@ const DataProductsDetailsPage = ({
 
   useEffect(() => {
     fetchDataProductAssets();
-    fetchTaskCounts();
-    fetchActivityCount();
-    fetchActiveAnnouncement();
     fetchPortCounts();
   }, [dataProductFqn, fetchPortCounts]);
 
@@ -1145,6 +1106,7 @@ const DataProductsDetailsPage = ({
         type={AssetsOfEntity.DATA_PRODUCT}
         onCancel={closeAssetDrawer}
         onSave={() => {
+          refreshMembershipRequests();
           fetchDataProductAssets();
           assetTabRef.current?.refreshAssets();
           activeTab !== 'assets' && handleTabChange('assets');

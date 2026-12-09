@@ -70,6 +70,7 @@ const dedicatedStateTestIgnore = hasDedicatedIngestionLane
   ? [
       '**/SearchSettings.spec.ts',
       '**/ChangeRequestReviewLifecycle.spec.ts',
+      '**/DataProductMembershipApproval.spec.ts',
       '**/LineageSettings.spec.ts',
       '**/SearchSeparation/**',
       '**/*AfterReindex.spec.ts',
@@ -494,7 +495,7 @@ export default defineConfig({
         ]
       : []),
     // Domain isolation E2E suite (issue #24180). Runs in the single-worker global-state lane
-    // because several specs toggle the global `enableAccessControl` search setting; each file
+    // because several specs toggle the global search enforcement in RBAC preferences; each file
     // restores it in afterAll, and serial execution (workers: 1) prevents cross-file races.
     {
       name: 'DomainIsolation',
@@ -525,6 +526,7 @@ export default defineConfig({
             testMatch: [
               '**/SearchSettings.spec.ts',
               '**/ChangeRequestReviewLifecycle.spec.ts',
+              '**/DataProductMembershipApproval.spec.ts',
               '**/LineageSettings.spec.ts',
             ],
             grep: shardGrep,
