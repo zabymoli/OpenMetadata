@@ -8,7 +8,9 @@ source:
       namespaces:
         - finance
         - sales
-      apiToken: "<read-only Argo Server bearer token>"
+      authType:
+        type: BearerToken
+        apiToken: "<read-only Argo Server bearer token>"
       numberOfStatus: 10
   sourceConfig:
     config:

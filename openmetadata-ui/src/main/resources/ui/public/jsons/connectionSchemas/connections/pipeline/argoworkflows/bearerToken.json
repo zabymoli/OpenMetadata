@@ -1,0 +1,37 @@
+{
+  "title": "Argo Bearer Token Authentication",
+  "description": "Use a supplied bearer token accepted by Argo Server.",
+  "javaType": "org.openmetadata.schema.services.connections.pipeline.argoworkflows.ArgoBearerTokenAuth",
+  "type": "object",
+  "definitions": {
+    "argoBearerTokenType": {
+      "type": "string",
+      "enum": [
+        "BearerToken"
+      ],
+      "default": "BearerToken"
+    }
+  },
+  "properties": {
+    "type": {
+      "title": "Authentication Type",
+      "default": "BearerToken",
+      "type": "string",
+      "enum": [
+        "BearerToken"
+      ]
+    },
+    "apiToken": {
+      "title": "Bearer Token",
+      "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
+      "type": "string",
+      "format": "password",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "apiToken"
+  ]
+}

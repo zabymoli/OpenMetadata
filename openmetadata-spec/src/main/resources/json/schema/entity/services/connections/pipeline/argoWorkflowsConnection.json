@@ -35,12 +35,13 @@
         "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
       }
     },
-    "apiToken": {
-      "title": "Bearer Token",
-      "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
-      "type": "string",
-      "format": "password",
-      "minLength": 1
+    "authType": {
+      "title": "Authentication",
+      "description": "Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.",
+      "oneOf": [
+        { "title": "Bearer Token", "$ref": "argoworkflows/bearerToken.json" },
+        { "title": "Kubernetes Service Account", "$ref": "argoworkflows/kubernetesServiceAccount.json" }
+      ]
     },
     "numberOfStatus": {
       "title": "Run History Limit",
@@ -70,5 +71,5 @@
     }
   },
   "additionalProperties": false,
-  "required": ["hostPort", "namespaces", "apiToken"]
+  "required": ["hostPort", "namespaces", "authType"]
 }

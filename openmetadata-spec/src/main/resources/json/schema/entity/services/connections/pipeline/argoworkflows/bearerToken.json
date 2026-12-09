@@ -1,0 +1,31 @@
+{
+  "$id": "https://open-metadata.org/schema/entity/services/connections/pipeline/argoworkflows/bearerToken.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Argo Bearer Token Authentication",
+  "description": "Use a supplied bearer token accepted by Argo Server.",
+  "javaType": "org.openmetadata.schema.services.connections.pipeline.argoworkflows.ArgoBearerTokenAuth",
+  "type": "object",
+  "definitions": {
+    "argoBearerTokenType": {
+      "type": "string",
+      "enum": ["BearerToken"],
+      "default": "BearerToken"
+    }
+  },
+  "properties": {
+    "type": {
+      "title": "Authentication Type",
+      "$ref": "#/definitions/argoBearerTokenType",
+      "default": "BearerToken"
+    },
+    "apiToken": {
+      "title": "Bearer Token",
+      "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
+      "type": "string",
+      "format": "password",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": ["type", "apiToken"]
+}

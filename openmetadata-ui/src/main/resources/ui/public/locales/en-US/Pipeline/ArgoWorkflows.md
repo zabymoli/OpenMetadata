@@ -13,6 +13,15 @@ Enter one or more Kubernetes namespaces. The namespace and resource kind are par
 $$
 
 $$section
+### Authentication $(id="authType")
+**Bearer Token:** Enter a token accepted by Argo Server.
+
+**Kubernetes Service Account:** Run ingestion in Kubernetes with a mounted service account token. The runner reads the token from its standard mount. Configure the runner's `OM_ARGO_WORKFLOWS_TRUSTED_URL` to match the HTTPS Argo Server base URL. Enable `client` authentication mode on Argo Server for this method. Certificate verification is required; configure a custom CA if the runner does not trust Argo Server's certificate. This uses Kubernetes identity, not a cloud provider identity.
+
+For either method, grant the identity get and list access to `workflows`, `workflowtemplates`, and `cronworkflows` in each configured namespace.
+$$
+
+$$section
 ### Bearer Token $(id="apiToken")
 Use a token accepted by Argo Server with read-only access to `workflows`, `workflowtemplates`, and `cronworkflows` in each configured namespace.
 $$

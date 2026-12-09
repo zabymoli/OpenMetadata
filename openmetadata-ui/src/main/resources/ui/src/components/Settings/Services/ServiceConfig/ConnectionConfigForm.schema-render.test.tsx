@@ -222,6 +222,38 @@ describe('ConnectionConfigForm schema rendering', () => {
     }
   );
 
+  it('switches Argo Workflows auth to the runner service account without suggesting a stored credential', async () => {
+    const { container, onChange } = await renderConnectionSchema(
+      'ArgoWorkflows',
+      ServiceCategory.PIPELINE_SERVICES
+    );
+
+    expect(screen.getByTestId('auth-method-0')).toHaveTextContent(
+      'Bearer Token'
+    );
+    expect(screen.getByTestId('auth-method-1')).toHaveTextContent(
+      'Kubernetes Service Account'
+    );
+    expect(screen.queryByTestId('auth-affirmation')).not.toBeInTheDocument();
+    expect(
+      container.querySelector('[data-field-name="apiToken"]')
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('auth-method-1'));
+
+    expect(
+      container.querySelector('[data-field-name="apiToken"]')
+    ).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        formData: expect.objectContaining({
+          authType: { type: 'KubernetesServiceAccount' },
+        }),
+      }),
+      expect.anything()
+    );
+  });
+
   it('renders Snowflake password and key-pair credentials as one selectable auth method', async () => {
     const { container } = await renderConnectionSchema('Snowflake');
 

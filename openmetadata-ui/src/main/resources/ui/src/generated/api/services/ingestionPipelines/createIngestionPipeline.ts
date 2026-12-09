@@ -4400,6 +4400,8 @@ export interface AirflowConnectionObject {
      *
      * Choose between Prefect Cloud or a self-hosted Prefect Server.
      *
+     * Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.
+     *
      * Authentication type to connect to Apache Ranger.
      *
      * Authentication method: username/password or SSH private key
@@ -5780,11 +5782,6 @@ export interface AirflowConnectionObject {
      */
     namespaceToServiceMapping?: { [key: string]: string };
     /**
-     * Argo Server bearer token for an identity with get and list access to workflows,
-     * workflowtemplates and cronworkflows in the configured namespaces.
-     */
-    apiToken?: string;
-    /**
      * Kubernetes namespaces to ingest. Access is checked separately for every namespace.
      */
     namespaces?: string[];
@@ -6245,6 +6242,13 @@ export enum AuthProvider {
  * Authentication configuration for a self-hosted Prefect Server. Leave Basic Auth String
  * empty if the server has no auth enabled.
  *
+ * Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.
+ *
+ * Use a supplied bearer token accepted by Argo Server.
+ *
+ * Use the rotating projected token of the ingestion pod. No token is stored in this
+ * connection.
+ *
  * Basic Auth Configuration for ElasticSearch
  *
  * API Key Authentication for ElasticSearch
@@ -6468,6 +6472,12 @@ export interface AuthenticationType {
      */
     authString?: string;
     /**
+     * Argo Server bearer token for an identity with get and list access to workflows,
+     * workflowtemplates and cronworkflows in the configured namespaces.
+     */
+    apiToken?: string;
+    type?:     ArgoType;
+    /**
      * Elastic Search API Key ID for API Authentication
      */
     apiKeyId?: string;
@@ -6675,6 +6685,11 @@ export interface GcpConfigClass {
 export enum CloudRegion {
     Eu = "EU",
     Us = "US",
+}
+
+export enum ArgoType {
+    BearerToken = "BearerToken",
+    KubernetesServiceAccount = "KubernetesServiceAccount",
 }
 
 /**

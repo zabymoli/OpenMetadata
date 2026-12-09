@@ -12,9 +12,14 @@
 
 from __future__ import annotations
 
+from os import getenv
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlencode, urlsplit
 
+from metadata.generated.schema.entity.services.connections.pipeline.argoworkflows.bearerToken import (
+    ArgoBearerTokenAuthentication,
+)
 from metadata.generated.schema.security.ssl.verifySSLConfig import VerifySSL
 from metadata.ingestion.connections.source_api_client import TrackedREST
 from metadata.ingestion.ometa.client import ClientConfig
@@ -27,6 +32,41 @@ if TYPE_CHECKING:
     from metadata.generated.schema.entity.services.connections.pipeline.argoWorkflowsConnection import (
         ArgoWorkflowsConnection,
     )
+
+TRUSTED_URL_ENV = "OM_ARGO_WORKFLOWS_TRUSTED_URL"
+PROJECTED_TOKEN_PATH = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
+
+
+def argo_base_url(raw_url: str) -> str:
+    parsed = urlsplit(raw_url.rstrip("/").removesuffix("/api/v1"))
+    if (
+        parsed.scheme not in {"https", "http"}
+        or not parsed.hostname
+        or "@" in parsed.netloc
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Argo Server URL must be an HTTP(S) base URL without credentials, query, or fragment.")
+    host = parsed.hostname.lower()
+    if ":" in host:
+        host = f"[{host}]"
+    default_port = 443 if parsed.scheme == "https" else 80
+    port = f":{parsed.port}" if parsed.port is not None and parsed.port != default_port else ""
+    return f"{parsed.scheme}://{host}{port}{parsed.path.rstrip('/')}"
+
+
+def projected_token() -> tuple[str, int]:
+    """Read the rotating token from the standard pod mount, not connection data."""
+    try:
+        token = PROJECTED_TOKEN_PATH.read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise ValueError("The ingestion pod does not expose a Kubernetes Service Account token.") from exc
+    if not token:
+        raise ValueError("The Kubernetes Service Account token in the ingestion pod is empty.")
+    # REST refreshes on every request when the callback returns zero lifetime,
+    # so a kubelet rotation is picked up even during a long-running ingestion.
+    return token, 0
+
 
 DEFINITIONS = (("CronWorkflow", "cron-workflows"), ("WorkflowTemplate", "workflow-templates"))
 WORKFLOW_FIELDS = ",".join(
@@ -70,25 +110,33 @@ class ArgoClient:
     def __init__(self, config: ArgoWorkflowsConnection) -> None:
         self.config = config
         self.namespaces = tuple(dict.fromkeys(namespace.root for namespace in config.namespaces))
-        self.base_url = config.hostPort.rstrip("/").removesuffix("/api/v1")
-        url = urlsplit(self.base_url)
-        if (
-            url.scheme not in {"https", "http"}
-            or not url.hostname
-            or url.username
-            or url.password
-            or url.query
-            or url.fragment
-        ):
-            raise ValueError("Argo Server URL must be an HTTP(S) base URL without credentials, query, or fragment.")
+        self.base_url = argo_base_url(config.hostPort)
         verify = get_verify_ssl_fn(config.verifySSL or VerifySSL.no_ssl)(config.sslConfig)
-        token = config.apiToken.get_secret_value().strip()
+        if isinstance(config.authType, ArgoBearerTokenAuthentication):
+            token = config.authType.apiToken.get_secret_value().strip().removeprefix("Bearer ")
+
+            def auth_token() -> tuple[str, int]:
+                return token, 0
+        else:
+            trusted_url = getenv(TRUSTED_URL_ENV)
+            if (
+                not self.base_url.startswith("https://")
+                or not trusted_url
+                or self.base_url != argo_base_url(trusted_url)
+                or verify is False
+            ):
+                raise ValueError(
+                    "Kubernetes Service Account authentication requires certificate verification "
+                    f"and an HTTPS Argo Server URL matching the runner's {TRUSTED_URL_ENV}."
+                )
+            auth_token = projected_token
         self.api = TrackedREST(
             ClientConfig(
                 base_url=self.base_url,
                 api_version="api/v1",
                 auth_header="Authorization",
-                auth_token=lambda: (token.removeprefix("Bearer "), 0),
+                auth_token=auth_token,
+                allow_redirects=False,
                 verify=verify,
                 raise_on_html=True,
                 retry=3,

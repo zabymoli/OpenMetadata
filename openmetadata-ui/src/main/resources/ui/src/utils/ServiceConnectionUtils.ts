@@ -261,6 +261,8 @@ export const getUISchemaWithAuthFieldsAsSelect = (
     string,
     Record<string, unknown>
   >;
+  const isArgoWorkflows =
+    properties.type?.default === PipelineServiceType.ArgoWorkflows;
   const authFieldUiSchema = reduce(
     Object.keys(properties).filter((key) =>
       isAuthSelectorProperty(key, properties[key])
@@ -281,12 +283,22 @@ export const getUISchemaWithAuthFieldsAsSelect = (
       });
       const recommendedTitle = recommendedOption?.title as string | undefined;
 
+      const existing = (uiSchema[key] ?? {}) as Record<string, unknown>;
       acc[key] = {
-        ...(uiSchema[key] as Record<string, unknown> | undefined),
+        ...existing,
         'ui:field': AUTH_SELECT_FIELD,
         'ui:fieldReplacesAnyOrOneOf': true,
         ...(recommendedTitle
           ? { 'ui:options': { recommended: recommendedTitle } }
+          : {}),
+        ...(isArgoWorkflows
+          ? {
+              'ui:options': {
+                ...(existing['ui:options'] as Record<string, unknown>),
+                ...(recommendedTitle ? { recommended: recommendedTitle } : {}),
+                hideCredentialNote: true,
+              },
+            }
           : {}),
       };
 
@@ -476,17 +488,43 @@ const getRequiredFields = (schema: Record<string, unknown>): string[] => {
     : [];
 };
 
+const getDiscriminatedBranch = (
+  branches: Record<string, unknown>[],
+  formData?: Record<string, unknown>
+): Record<string, unknown> | undefined => {
+  const selectedType = formData?.type;
+  if (typeof selectedType !== 'string') {
+    return undefined;
+  }
+
+  return branches.find((branch) => {
+    const type = (branch.properties as JsonObject | undefined)?.type;
+
+    return (
+      type?.const === selectedType ||
+      (Array.isArray(type?.enum) && type.enum.includes(selectedType))
+    );
+  });
+};
+
 export const getMissingSchemaRequiredFieldsCount = (
   schema: Record<string, unknown>,
   formData?: Record<string, unknown>
 ): number => {
   const oneOf = schema.oneOf;
   if (Array.isArray(oneOf)) {
-    const counts = oneOf
-      .filter((branch): branch is Record<string, unknown> => {
-        return Boolean(branch) && typeof branch === 'object';
-      })
-      .map((branch) => getMissingSchemaRequiredFieldsCount(branch, formData));
+    const branches = oneOf.filter(
+      (branch): branch is Record<string, unknown> =>
+        Boolean(branch) && typeof branch === 'object'
+    );
+    const selectedBranch = getDiscriminatedBranch(branches, formData);
+    if (selectedBranch) {
+      return getMissingSchemaRequiredFieldsCount(selectedBranch, formData);
+    }
+
+    const counts = branches.map((branch) =>
+      getMissingSchemaRequiredFieldsCount(branch, formData)
+    );
 
     return counts.length > 0 ? Math.min(...counts) : 0;
   }
@@ -530,6 +568,14 @@ export const getMissingSchemaRequiredFieldsCountForSelectedBranch = (
       (branch): branch is Record<string, unknown> =>
         Boolean(branch) && typeof branch === 'object'
     );
+    const selectedBranch = getDiscriminatedBranch(branches, formData);
+    if (selectedBranch) {
+      return getMissingSchemaRequiredFieldsCountForSelectedBranch(
+        selectedBranch,
+        formData
+      );
+    }
+
     const dataKeys = Object.keys(formData ?? {}).filter(
       (k) => (formData as Record<string, unknown>)[k] !== undefined
     );

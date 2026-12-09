@@ -112,6 +112,7 @@ import org.openmetadata.schema.services.connections.mlmodel.VertexAIConnection;
 import org.openmetadata.schema.services.connections.pipeline.AirbyteConnection;
 import org.openmetadata.schema.services.connections.pipeline.AirflowConnection;
 import org.openmetadata.schema.services.connections.pipeline.AirflowRestApiConnection;
+import org.openmetadata.schema.services.connections.pipeline.ArgoWorkflowsConnection;
 import org.openmetadata.schema.services.connections.pipeline.DatabricksPipelineConnection;
 import org.openmetadata.schema.services.connections.pipeline.FivetranConnection;
 import org.openmetadata.schema.services.connections.pipeline.FlinkConnection;
@@ -123,6 +124,8 @@ import org.openmetadata.schema.services.connections.pipeline.PrefectConnection;
 import org.openmetadata.schema.services.connections.pipeline.SSISConnection;
 import org.openmetadata.schema.services.connections.pipeline.TableauPipelineConnection;
 import org.openmetadata.schema.services.connections.pipeline.WherescapeConnection;
+import org.openmetadata.schema.services.connections.pipeline.argoworkflows.ArgoBearerTokenAuth;
+import org.openmetadata.schema.services.connections.pipeline.argoworkflows.ArgoKubernetesServiceAccountAuth;
 import org.openmetadata.schema.services.connections.pipeline.matillion.MatillionETLAuth;
 import org.openmetadata.schema.services.connections.pipeline.openlineage.KafkaBrokerConfig;
 import org.openmetadata.schema.services.connections.pipeline.openlineage.NatsBrokerConfig;
@@ -147,6 +150,15 @@ public final class ClassConverterFactory {
    */
   private static final Map<Class<?>, ClassConverter> NESTED_CONFIG_CONVERTERS =
       Map.ofEntries(
+          Map.entry(
+              ArgoWorkflowsConnection.class,
+              new NestedConfigClassConverter(
+                  ArgoWorkflowsConnection.class,
+                  Map.of(
+                      "authType",
+                      List.of(ArgoBearerTokenAuth.class, ArgoKubernetesServiceAccountAuth.class),
+                      "sslConfig",
+                      List.of(ValidateSSLClientConfig.class)))),
           // GCPCredentials is typed, but its gcpConfig is a oneOf the credentials converter types.
           Map.entry(
               GcpCloudSqlConfig.class,

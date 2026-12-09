@@ -41,6 +41,7 @@ import {
   OPTIONAL_CONNECTION_PROPERTIES,
   OPTIONAL_SCOPE_PROPERTIES,
 } from '../../../../../constants/ServiceType.constant';
+import { PipelineServiceType } from '../../../../../generated/entity/data/pipeline';
 import { Transi18next } from '../../../../../utils/i18next/LocalUtil';
 import {
   hasVisibleProperties,
@@ -113,6 +114,7 @@ interface SectionConfig {
 
 export interface SchemaProperty {
   anyOf?: unknown[];
+  default?: unknown;
   format?: string;
   oneOf?: unknown[];
   type?: string | string[];
@@ -738,6 +740,7 @@ const getMissingCounts = (
 // omitting sections that have no visible properties.
 const buildRawSections = (
   t: (key: string, options?: Record<string, unknown>) => string,
+  isArgoWorkflows: boolean,
   connectionProperties: ObjectFieldTemplatePropertyType[],
   authProperties: ObjectFieldTemplatePropertyType[],
   scopeProperties: ObjectFieldTemplatePropertyType[],
@@ -754,7 +757,11 @@ const buildRawSections = (
         {
           key: 'connection',
           title: t('label.connection'),
-          description: t('message.connection-section-description'),
+          description: t(
+            isArgoWorkflows
+              ? 'message.argo-workflows-connection-section-description'
+              : 'message.connection-section-description'
+          ),
           properties: connectionProperties,
           schemaProperties,
           collapsible: false,
@@ -784,7 +791,11 @@ const buildRawSections = (
         {
           key: 'authentication',
           title: t('label.authentication'),
-          description: t('message.authentication-section-description'),
+          description: t(
+            isArgoWorkflows
+              ? 'message.argo-workflows-authentication-section-description'
+              : 'message.authentication-section-description'
+          ),
           properties: authProperties,
           schemaProperties,
           collapsible: false,
@@ -913,6 +924,9 @@ const ConnectionObjectFieldTemplate: FunctionComponent<
 
     const rawSections = buildRawSections(
       t,
+      (rootFormData?.[SERVICE_TYPE_PROPERTY] ??
+        schemaProperties[SERVICE_TYPE_PROPERTY]?.default) ===
+        PipelineServiceType.ArgoWorkflows,
       connectionProperties,
       authProperties,
       scopeProperties,

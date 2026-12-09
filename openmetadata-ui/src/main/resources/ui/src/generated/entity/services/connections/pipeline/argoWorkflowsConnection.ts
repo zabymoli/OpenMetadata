@@ -12,10 +12,9 @@
  */
 export interface ArgoWorkflowsConnectionClass {
     /**
-     * Argo Server bearer token for an identity with get and list access to workflows,
-     * workflowtemplates and cronworkflows in the configured namespaces.
+     * Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.
      */
-    apiToken: string;
+    authType: Authentication;
     /**
      * The Argo Server base URL, including any proxy path, without /api/v1.
      */
@@ -36,6 +35,28 @@ export interface ArgoWorkflowsConnectionClass {
      * System certificates are used by default. Use a custom CA for private certificates.
      */
     verifySSL?: VerifySSL;
+}
+
+/**
+ * Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.
+ *
+ * Use a supplied bearer token accepted by Argo Server.
+ *
+ * Use the rotating projected token of the ingestion pod. No token is stored in this
+ * connection.
+ */
+export interface Authentication {
+    /**
+     * Argo Server bearer token for an identity with get and list access to workflows,
+     * workflowtemplates and cronworkflows in the configured namespaces.
+     */
+    apiToken?: string;
+    type:      ArgoType;
+}
+
+export enum ArgoType {
+    BearerToken = "BearerToken",
+    KubernetesServiceAccount = "KubernetesServiceAccount",
 }
 
 /**

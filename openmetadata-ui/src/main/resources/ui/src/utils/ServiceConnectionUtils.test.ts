@@ -26,6 +26,7 @@ import {
   getConnectionSchemas,
   getFieldSchemaForId,
   getMissingRequiredFieldsCount,
+  getMissingSchemaRequiredFieldsCountForSelectedBranch,
   getSchemaWithSynthesizedAuthType,
   getSnowflakeAccountDisplayHost,
   getUISchemaWithAuthFieldsAsSelect,
@@ -102,6 +103,24 @@ describe('getUISchemaWithNestedDefaultFilterFieldsHidden', () => {
 });
 
 describe('getUISchemaWithAuthFieldsAsSelect', () => {
+  it('opts out of the stored credential note for Argo Workflows', () => {
+    const result = getUISchemaWithAuthFieldsAsSelect(
+      {
+        properties: {
+          type: { default: 'ArgoWorkflows' },
+          authType: { oneOf: [{ title: 'Kubernetes Service Account' }] },
+        },
+      },
+      { authType: { 'ui:options': { foo: true } } }
+    );
+
+    expect(result.authType).toEqual({
+      'ui:field': 'authSelect',
+      'ui:fieldReplacesAnyOrOneOf': true,
+      'ui:options': { foo: true, hideCredentialNote: true },
+    });
+  });
+
   it('marks auth oneOf fields as fully handled by the custom auth selector', () => {
     const result = getUISchemaWithAuthFieldsAsSelect(
       {
@@ -277,6 +296,43 @@ describe('hasMissingRequiredFlatCredential', () => {
 });
 
 describe('getMissingRequiredFieldsCount', () => {
+  it.each([
+    [{ type: 'BearerToken' }, 1],
+    [{ type: 'BearerToken', apiToken: 'set' }, 0],
+    [{ type: 'KubernetesServiceAccount' }, 0],
+  ])(
+    'counts required fields only for the selected auth type %j',
+    (authType, count) => {
+      const schema = {
+        required: ['authType'],
+        properties: {
+          authType: {
+            oneOf: [
+              {
+                required: ['type', 'apiToken'],
+                properties: {
+                  type: { enum: ['BearerToken'] },
+                  apiToken: { type: 'string' },
+                },
+              },
+              {
+                required: ['type'],
+                properties: { type: { const: 'KubernetesServiceAccount' } },
+              },
+            ],
+          },
+        },
+      };
+
+      expect(getMissingRequiredFieldsCount(schema, { authType })).toBe(count);
+      expect(
+        getMissingSchemaRequiredFieldsCountForSelectedBranch(schema, {
+          authType,
+        })
+      ).toBe(count);
+    }
+  );
+
   it('counts missing top-level required fields', () => {
     expect(
       getMissingRequiredFieldsCount(

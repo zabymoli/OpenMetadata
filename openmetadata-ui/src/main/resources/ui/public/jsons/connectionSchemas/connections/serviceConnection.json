@@ -33595,12 +33595,77 @@
                         "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
                       }
                     },
-                    "apiToken": {
-                      "title": "Bearer Token",
-                      "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
-                      "type": "string",
-                      "format": "password",
-                      "minLength": 1
+                    "authType": {
+                      "title": "Authentication",
+                      "description": "Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.",
+                      "oneOf": [
+                        {
+                          "title": "Bearer Token",
+                          "description": "Use a supplied bearer token accepted by Argo Server.",
+                          "javaType": "org.openmetadata.schema.services.connections.pipeline.argoworkflows.ArgoBearerTokenAuth",
+                          "type": "object",
+                          "definitions": {
+                            "argoBearerTokenType": {
+                              "type": "string",
+                              "enum": [
+                                "BearerToken"
+                              ],
+                              "default": "BearerToken"
+                            }
+                          },
+                          "properties": {
+                            "type": {
+                              "title": "Authentication Type",
+                              "default": "BearerToken",
+                              "type": "string",
+                              "enum": [
+                                "BearerToken"
+                              ]
+                            },
+                            "apiToken": {
+                              "title": "Bearer Token",
+                              "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
+                              "type": "string",
+                              "format": "password",
+                              "minLength": 1
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "type",
+                            "apiToken"
+                          ]
+                        },
+                        {
+                          "title": "Kubernetes Service Account",
+                          "description": "Use the rotating projected token of the ingestion pod. No token is stored in this connection.",
+                          "javaType": "org.openmetadata.schema.services.connections.pipeline.argoworkflows.ArgoKubernetesServiceAccountAuth",
+                          "type": "object",
+                          "definitions": {
+                            "argoKubernetesServiceAccountType": {
+                              "type": "string",
+                              "enum": [
+                                "KubernetesServiceAccount"
+                              ],
+                              "default": "KubernetesServiceAccount"
+                            }
+                          },
+                          "properties": {
+                            "type": {
+                              "title": "Authentication Type",
+                              "default": "KubernetesServiceAccount",
+                              "type": "string",
+                              "enum": [
+                                "KubernetesServiceAccount"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "type"
+                          ]
+                        }
+                      ]
                     },
                     "numberOfStatus": {
                       "title": "Run History Limit",
@@ -33709,7 +33774,7 @@
                   "required": [
                     "hostPort",
                     "namespaces",
-                    "apiToken"
+                    "authType"
                   ]
                 },
                 {
@@ -72287,12 +72352,77 @@
                         "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
                       }
                     },
-                    "apiToken": {
-                      "title": "Bearer Token",
-                      "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
-                      "type": "string",
-                      "format": "password",
-                      "minLength": 1
+                    "authType": {
+                      "title": "Authentication",
+                      "description": "Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.",
+                      "oneOf": [
+                        {
+                          "title": "Bearer Token",
+                          "description": "Use a supplied bearer token accepted by Argo Server.",
+                          "javaType": "org.openmetadata.schema.services.connections.pipeline.argoworkflows.ArgoBearerTokenAuth",
+                          "type": "object",
+                          "definitions": {
+                            "argoBearerTokenType": {
+                              "type": "string",
+                              "enum": [
+                                "BearerToken"
+                              ],
+                              "default": "BearerToken"
+                            }
+                          },
+                          "properties": {
+                            "type": {
+                              "title": "Authentication Type",
+                              "default": "BearerToken",
+                              "type": "string",
+                              "enum": [
+                                "BearerToken"
+                              ]
+                            },
+                            "apiToken": {
+                              "title": "Bearer Token",
+                              "description": "Argo Server bearer token for an identity with get and list access to workflows, workflowtemplates and cronworkflows in the configured namespaces.",
+                              "type": "string",
+                              "format": "password",
+                              "minLength": 1
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "type",
+                            "apiToken"
+                          ]
+                        },
+                        {
+                          "title": "Kubernetes Service Account",
+                          "description": "Use the rotating projected token of the ingestion pod. No token is stored in this connection.",
+                          "javaType": "org.openmetadata.schema.services.connections.pipeline.argoworkflows.ArgoKubernetesServiceAccountAuth",
+                          "type": "object",
+                          "definitions": {
+                            "argoKubernetesServiceAccountType": {
+                              "type": "string",
+                              "enum": [
+                                "KubernetesServiceAccount"
+                              ],
+                              "default": "KubernetesServiceAccount"
+                            }
+                          },
+                          "properties": {
+                            "type": {
+                              "title": "Authentication Type",
+                              "default": "KubernetesServiceAccount",
+                              "type": "string",
+                              "enum": [
+                                "KubernetesServiceAccount"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "type"
+                          ]
+                        }
+                      ]
                     },
                     "numberOfStatus": {
                       "title": "Run History Limit",
@@ -72401,7 +72531,7 @@
                   "required": [
                     "hostPort",
                     "namespaces",
-                    "apiToken"
+                    "authType"
                   ]
                 },
                 {

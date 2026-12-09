@@ -143,6 +143,37 @@ const getDatabaseConnectorProps = (
 };
 
 describe('ConnectionObjectFieldTemplate', () => {
+  it('uses Argo connection and authentication help from the service schema', () => {
+    const props = getProps('root');
+
+    render(
+      <ConnectionObjectFieldTemplate
+        {...props}
+        properties={[field('hostPort'), field('authType')]}
+        schema={{
+          required: ['hostPort'],
+          properties: {
+            type: { type: 'string', default: 'ArgoWorkflows' },
+            hostPort: { type: 'string' },
+            authType: { type: 'object' },
+          },
+        }}
+      />
+    );
+
+    expect(
+      screen.getByText('message.argo-workflows-connection-section-description')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'message.argo-workflows-authentication-section-description'
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('message.connection-section-description')
+    ).not.toBeInTheDocument();
+  });
+
   it('renders the grouped section cards at the connection root', () => {
     render(<ConnectionObjectFieldTemplate {...getProps('root')} />);
 

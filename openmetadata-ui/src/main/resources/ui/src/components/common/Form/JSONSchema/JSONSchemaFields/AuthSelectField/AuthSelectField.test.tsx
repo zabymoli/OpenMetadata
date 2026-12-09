@@ -168,6 +168,16 @@ const getProps = (
   } as unknown as FieldProps);
 
 describe('AuthSelectField', () => {
+  it('can omit the stored credential note for projected credentials', () => {
+    render(
+      <AuthSelectField
+        {...getProps({}, { 'ui:options': { hideCredentialNote: true } })}
+      />
+    );
+
+    expect(screen.queryByTestId('auth-affirmation')).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
   });

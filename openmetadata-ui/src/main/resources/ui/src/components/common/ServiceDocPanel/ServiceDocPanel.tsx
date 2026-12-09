@@ -35,6 +35,7 @@ import {
   ONEOF_ANYOF_ALLOF_REGEX,
 } from '../../../constants/regex.constants';
 import { OPTIONAL_SCOPE_PROPERTIES } from '../../../constants/ServiceType.constant';
+import { PipelineServiceType } from '../../../generated/entity/data/pipeline';
 import { PipelineType } from '../../../generated/entity/services/ingestionPipelines/ingestionPipeline';
 import { fetchMarkdownFile } from '../../../rest/miscAPI';
 import { getServiceLogo } from '../../../utils/EntityDisplayUtils';
@@ -129,6 +130,17 @@ const SECTION_DOC_COPY: Record<
     eyebrow: 'label.advanced-config',
     title: 'message.advanced-doc-title',
     description: 'message.advanced-doc-description',
+  },
+};
+
+const ARGO_SECTION_DOC_COPY = {
+  connection: {
+    title: 'message.argo-workflows-connection-doc-title',
+    description: 'message.argo-workflows-connection-section-description',
+  },
+  authentication: {
+    title: 'message.argo-workflows-authentication-doc-title',
+    description: 'message.argo-workflows-authentication-section-description',
   },
 };
 
@@ -528,16 +540,23 @@ const buildSectionDocDetails = (
   section: FocusedSection,
   activeFieldMarkdown: string,
   hasAuthMethodGuidance: boolean,
+  serviceName: string,
   t: TFunction
 ): FocusedDocDetails => {
-  const sectionCopy = SECTION_DOC_COPY[section];
+  const isArgoWorkflows = serviceName === PipelineServiceType.ArgoWorkflows;
+  const { eyebrow } = SECTION_DOC_COPY[section];
+  const { title, description } =
+    isArgoWorkflows &&
+    (section === 'connection' || section === 'authentication')
+      ? ARGO_SECTION_DOC_COPY[section]
+      : SECTION_DOC_COPY[section];
   const showAuthGuidance =
-    section === 'authentication' && hasAuthMethodGuidance;
+    section === 'authentication' && hasAuthMethodGuidance && !isArgoWorkflows;
 
   return {
-    eyebrow: t(sectionCopy.eyebrow),
-    title: t(sectionCopy.title),
-    description: t(sectionCopy.description, {
+    eyebrow: t(eyebrow),
+    title: t(title),
+    description: t(description, {
       brandName: process.env.BRAND_NAME ?? 'OpenMetadata',
     }),
     markdown: section === 'identity' ? '' : activeFieldMarkdown,
@@ -840,6 +859,7 @@ const ServiceDocPanel: FC<ServiceDocPanelProp> = ({
         section,
         activeFieldMarkdown,
         hasAuthMethodGuidance,
+        serviceName,
         t
       );
     }
@@ -857,6 +877,7 @@ const ServiceDocPanel: FC<ServiceDocPanelProp> = ({
     activeFieldName,
     hasAuthMethodGuidance,
     isWorkflow,
+    serviceName,
     t,
   ]);
 

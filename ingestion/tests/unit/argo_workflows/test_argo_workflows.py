@@ -15,12 +15,14 @@ from datetime import datetime, timezone
 from unittest.mock import Mock, call
 
 import pytest
+from requests import Response
 
 from metadata.generated.schema.entity.data.pipeline import PipelineStatus, StatusType
 from metadata.generated.schema.entity.services.connections.pipeline.argoWorkflowsConnection import (
     ArgoWorkflowsConnection,
 )
 from metadata.generated.schema.type.basic import Timestamp
+from metadata.ingestion.source.pipeline.argoworkflows import client as argo_client
 from metadata.ingestion.source.pipeline.argoworkflows.client import ArgoClient, ArgoResponseError
 from metadata.ingestion.source.pipeline.argoworkflows.connection import ArgoChecks
 from metadata.ingestion.source.pipeline.argoworkflows.mapping import (
@@ -243,11 +245,74 @@ def _client(**overrides):
         {
             "hostPort": "https://argo.example.test/prefix",
             "namespaces": ["sales", "finance", "sales"],
-            "apiToken": "dummy-token",
+            "authType": {"type": "BearerToken", "apiToken": "dummy-token"},
             **overrides,
         }
     )
     return ArgoClient(cfg)
+
+
+def _native_client(monkeypatch, **overrides):
+    monkeypatch.setenv(argo_client.TRUSTED_URL_ENV, "https://argo.example.test/prefix")
+    return _client(authType={"type": "KubernetesServiceAccount"}, **overrides)
+
+
+def test_native_auth_uses_rotated_token_on_the_same_client(monkeypatch, tmp_path):
+    token_file = tmp_path / "projected-token"
+    token_file.write_text("first-token", encoding="utf-8")
+    monkeypatch.setattr(argo_client, "PROJECTED_TOKEN_PATH", token_file)
+    client = _native_client(monkeypatch)
+    response = Response()
+    response.status_code = 200
+    response._content = b'{"items": []}'
+    request = Mock(return_value=response)
+    monkeypatch.setattr(client.api._session, "request", request)
+    assert list(client.definitions("sales", "cron-workflows")) == []
+    assert request.call_args.kwargs["headers"]["Authorization"] == "Bearer first-token"
+    assert request.call_args.kwargs["allow_redirects"] is False
+    token_file.write_text("rotated-token", encoding="utf-8")
+    assert list(client.definitions("finance", "cron-workflows")) == []
+    assert request.call_args.kwargs["headers"]["Authorization"] == "Bearer rotated-token"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"hostPort": "http://argo.example.test/prefix"},
+        {"hostPort": "https://different.example.test/prefix"},
+        {"hostPort": "https://argo.example.test:2746/prefix"},
+        {"hostPort": "https://argo.example.test/other-prefix"},
+        {"verifySSL": "ignore"},
+    ],
+)
+def test_native_auth_fails_closed_for_an_untrusted_connection(monkeypatch, overrides):
+    read_token = Mock()
+    monkeypatch.setattr(argo_client, "projected_token", read_token)
+    with pytest.raises(ValueError, match="OM_ARGO_WORKFLOWS_TRUSTED_URL"):
+        _native_client(monkeypatch, **overrides)
+    read_token.assert_not_called()
+
+
+def test_native_auth_requires_an_admin_configured_trusted_url(monkeypatch):
+    monkeypatch.delenv(argo_client.TRUSTED_URL_ENV, raising=False)
+    with pytest.raises(ValueError, match="OM_ARGO_WORKFLOWS_TRUSTED_URL"):
+        _client(authType={"type": "KubernetesServiceAccount"})
+
+
+def test_native_auth_reports_missing_projected_token_without_a_network_request(monkeypatch, tmp_path):
+    monkeypatch.setattr(argo_client, "PROJECTED_TOKEN_PATH", tmp_path / "missing")
+    client = _native_client(monkeypatch)
+    request = Mock()
+    monkeypatch.setattr(client.api._session, "request", request)
+    with pytest.raises(ValueError, match="ingestion pod does not expose"):
+        client.probe("sales", "workflows")
+    request.assert_not_called()
+
+
+def test_native_auth_normalizes_the_default_https_port(monkeypatch):
+    client = _native_client(monkeypatch, hostPort="https://ARGO.example.test:443/prefix/api/v1/")
+    assert client.base_url == "https://argo.example.test/prefix"
+    client.close()
 
 
 def test_pagination_for_definitions_respects_namespace_and_encodes_continuation(monkeypatch):

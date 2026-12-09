@@ -503,6 +503,34 @@ describe('ServiceDocPanel Component', () => {
       });
     });
 
+    it.each([
+      ['authType', 'authentication'],
+      ['hostPort', 'connection'],
+    ])('should show Argo Workflows guidance for %s', async (field, section) => {
+      mockFetchMarkdownFile.mockResolvedValue('# Argo Workflows');
+
+      const { container } = render(
+        <ServiceDocPanel
+          focusedMode
+          activeField={`root/${field}`}
+          serviceName="ArgoWorkflows"
+          serviceType="PipelineService"
+        />
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(`message.argo-workflows-${section}-doc-title`)
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByText(`message.${section}-doc-title`)
+        ).not.toBeInTheDocument();
+        expect(
+          container.querySelector('.focused-doc-auth-grid')
+        ).not.toBeInTheDocument();
+      });
+    });
+
     it('should show the auth section docs with guidance cards for the authType field', async () => {
       mockFetchMarkdownFile.mockResolvedValue(
         [

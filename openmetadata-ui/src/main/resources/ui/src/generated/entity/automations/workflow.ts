@@ -1905,6 +1905,8 @@ export interface AirflowConnectionObject {
      *
      * Choose between Prefect Cloud or a self-hosted Prefect Server.
      *
+     * Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.
+     *
      * Types of methods used to authenticate to the alation instance
      *
      * Authentication type to connect to Apache Ranger.
@@ -2966,11 +2968,6 @@ export interface AirflowConnectionObject {
      */
     namespaceToServiceMapping?: { [key: string]: string };
     /**
-     * Argo Server bearer token for an identity with get and list access to workflows,
-     * workflowtemplates and cronworkflows in the configured namespaces.
-     */
-    apiToken?: string;
-    /**
      * Kubernetes namespaces to ingest. Access is checked separately for every namespace.
      */
     namespaces?: string[];
@@ -3582,6 +3579,13 @@ export enum AuthMechanismEnum {
  * Authentication configuration for a self-hosted Prefect Server. Leave Basic Auth String
  * empty if the server has no auth enabled.
  *
+ * Choose a supplied bearer token or the ingestion pod's Kubernetes Service Account.
+ *
+ * Use a supplied bearer token accepted by Argo Server.
+ *
+ * Use the rotating projected token of the ingestion pod. No token is stored in this
+ * connection.
+ *
  * ThoughtSpot authentication configuration
  *
  * Types of methods used to authenticate to the alation instance
@@ -3806,6 +3810,12 @@ export interface AuthenticationType {
      * 'user:password'. Leave empty if the server has no auth enabled.
      */
     authString?: string;
+    /**
+     * Argo Server bearer token for an identity with get and list access to workflows,
+     * workflowtemplates and cronworkflows in the configured namespaces.
+     */
+    apiToken?: string;
+    type?:     ArgoType;
     /**
      * Access Token for the API
      */
@@ -4125,6 +4135,11 @@ export interface GCPImpersonateServiceAccountValues {
 export enum CloudRegion {
     Eu = "EU",
     Us = "US",
+}
+
+export enum ArgoType {
+    BearerToken = "BearerToken",
+    KubernetesServiceAccount = "KubernetesServiceAccount",
 }
 
 /**
